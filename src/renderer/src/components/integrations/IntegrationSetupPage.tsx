@@ -152,9 +152,17 @@ export function IntegrationSetupPage() {
         const id = (createData as Record<string, unknown>).id as string
         if (bsProvider === 'token' && bsToken) await api.integrations.update({ id, token: bsToken })
         await api.integrations.update({ id, ssl_verification: bsSslVerification ? 'enabled' : 'disabled' })
-        const { error: connErr } = await api.integrations.connect({ id })
-        if (connErr) { setError(connErr); setConnecting(false); return }
-        setConnectedUser({ name: 'Backstage', avatarUrl: '' })
+        const { data: connData, error: connErr, syncError } = await api.integrations.connect({ id }) as { data: unknown; error?: string; syncError?: string }
+        if (connErr) {
+          // Don't leave a source behind: trying again would add a second one
+          await api.integrations.delete({ id })
+          setError(connErr)
+          setConnecting(false)
+          return
+        }
+        if (syncError) setError(`Catalog sync failed: ${syncError}`)
+        const u = (connData as Record<string, unknown>)?.connected_user
+        try { setConnectedUser(typeof u === 'string' ? JSON.parse(u) : null) } catch { /* ok */ }
         setPhase('done')
         await loadIntegrations()
         await loadCollections()
@@ -362,6 +370,7 @@ export function IntegrationSetupPage() {
               {connectedUser && (
                 <p className="text-xs text-th-text-subtle">Connected as {connectedUser.name}</p>
               )}
+              {error && <p className="w-full rounded-sm bg-rose-900/30 px-3 py-2 text-xs text-rose-400 light:text-rose-800">{error}</p>}
               <Button size="sm" className="mt-2 w-full" onClick={() => {
                 if (doneCollectionId) selectItem('collection', doneCollectionId)
                 else selectItem('collection', '')

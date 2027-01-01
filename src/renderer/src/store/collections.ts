@@ -321,7 +321,11 @@ export const useCollectionsStore = create<CollectionsState>((set, get) => ({
       ...targetRequests.map((item, index) => ({ id: item.id, sortOrder: index, newParentId: newFolderId })),
       ...sourceRequests.map((item, index) => ({ id: item.id, sortOrder: index })),
     ]
-    await window.api.reorder({ type: 'request', updates })
+    const { error } = await window.api.reorder({ type: 'request', updates })
+    if (error) {
+      console.error('Failed to move request:', error)
+      await get().load() // the move is already on screen: show what is really saved
+    }
   },
 
   moveRequestToGroup: async (requestId, newFolderId, insertBeforeId) => {
@@ -360,7 +364,11 @@ export const useCollectionsStore = create<CollectionsState>((set, get) => ({
       ...targetFolders.map((item, index) => ({ id: item.id, sortOrder: index, newParentId: newParentId })),
       ...sourceFolders.map((item, index) => ({ id: item.id, sortOrder: index })),
     ]
-    await window.api.reorder({ type: 'folder', updates })
+    const { error } = await window.api.reorder({ type: 'folder', updates })
+    if (error) {
+      console.error('Failed to move folder:', error)
+      await get().load() // the move is already on screen: show what is really saved
+    }
   },
 
   moveGroupToCollection: async (folderId, newParentId, insertBeforeId) => {
@@ -372,6 +380,10 @@ export const useCollectionsStore = create<CollectionsState>((set, get) => ({
       const folders = state.folders.map((folder) => folder.id === collectionId ? { ...folder, source: newSource } : folder)
       return deriveFoldersState(folders)
     })
-    await window.api.folders.moveSource({ id: collectionId, source: newSource })
+    const { error } = await window.api.folders.moveSource({ id: collectionId, source: newSource })
+    if (error) {
+      console.error('Failed to move collection:', error)
+      await get().load() // the move is already on screen: show what is really saved
+    }
   },
 }))

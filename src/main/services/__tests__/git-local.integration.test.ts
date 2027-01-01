@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -14,12 +14,16 @@ vi.mock('../../database', () => ({ queryAll: vi.fn(), queryOne: vi.fn(), run: vi
 import {
   cloneOrPull,
   commitAndPush,
+  createAndPushBranch,
   deleteCollectionFile,
+  discoverAndImport,
   getCurrentBranch,
   getDiff,
   listBranches,
+  switchBranch,
   testConnectivity,
 } from '../git-local'
+import { queryOne, run } from '../../database'
 
 const git = (cwd: string, ...args: string[]) =>
   execFileSync(
@@ -125,9 +129,102 @@ describe('git-local with a real git repository', () => {
     expect(git(verifyRoot, 'log', '-1', '--pretty=%s').trim()).toBe('Delete removable file')
   })
 
+  it('creates a branch, pushes it, and switches between branches', async () => {
+    await cloneOrPull('branch-repo', remoteRoot, 'main')
+    await createAndPushBranch('branch-repo', 'feature/new', 'develop')
+    expect(await getCurrentBranch('branch-repo')).toBe('feature/new')
+    expect(git(scratchRoot, `--git-dir=${remoteRoot}`, 'rev-parse', 'feature/new'))
+      .toBe(git(scratchRoot, `--git-dir=${remoteRoot}`, 'rev-parse', 'develop'))
+
+    await switchBranch('branch-repo', 'main')
+    expect(await getCurrentBranch('branch-repo')).toBe('main')
+    await expect(switchBranch('branch-repo', 'does-not-exist')).rejects.toThrow()
+  })
+
+  it('switches to a branch that only exists on the remote', async () => {
+    await cloneOrPull('remote-branch-repo', remoteRoot, 'main')
+    await switchBranch('remote-branch-repo', 'develop')
+    expect(await getCurrentBranch('remote-branch-repo')).toBe('develop')
+  })
+
   it('lets SSH URLs through simple-git’s guard (they fail on the connection, not on the environment)', async () => {
     const err = await testConnectivity('git@127.0.0.1:nobody/nothing.git').catch((e: Error) => e)
     expect(err).toBeInstanceOf(Error)
     expect((err as Error).message).not.toMatch(/not permitted|environment guard/)
+  })
+})
+
+describe('discoverAndImport', () => {
+  /** Rows written to a table, keyed by column. */
+  const inserted = (table: string) => vi.mocked(run).mock.calls.flatMap(([sql, params]) => {
+    const match = new RegExp(`INSERT INTO ${table}\\s*\\(([^)]+)\\)\\s*VALUES \\(([^)]+)\\)`).exec(sql)
+    if (!match) return []
+    const values = [...(params ?? [])]
+    const placeholders = match[2].split(',').map((v) => v.trim())
+    return [Object.fromEntries(match[1].split(',').map((c, i) => [c.trim(), placeholders[i] === '?' ? values.shift() : placeholders[i]]))]
+  })
+
+  function createRemote(name: string, files: Record<string, string>): string {
+    const remote = path.join(scratchRoot, `${name}.git`)
+    const seed = path.join(scratchRoot, `${name}-seed`)
+    git(scratchRoot, 'init', '--bare', remote)
+    fs.mkdirSync(seed)
+    git(seed, 'init')
+    for (const [file, content] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(seed, file)), { recursive: true })
+      fs.writeFileSync(path.join(seed, file), content)
+    }
+    git(seed, 'add', '.')
+    git(seed, 'commit', '-m', 'init')
+    git(seed, 'push', remote, 'HEAD:main')
+    return remote
+  }
+
+  beforeEach(() => {
+    vi.mocked(run).mockClear()
+    vi.mocked(queryOne).mockReset()
+  })
+
+  it('imports every Postly collection in the repository and skips invalid files', async () => {
+    const collection = (name: string, request: string) => JSON.stringify({
+      $schema: 'postly/v1',
+      collections: [{ name, requests: [], folders: [{ name: 'Folder', requests: [{ name: request, method: 'POST', url: 'https://x.test' }] }] }],
+    })
+    const remote = createRemote('postly-files', {
+      'a.postly.json': collection('Orders', 'Create order'),
+      'b.postly.json': collection('Users', 'Create user'),
+      'broken.postly.json': '{ not json',
+      'other.postly.json': '{"$schema":"something-else"}',
+    })
+    const id = await discoverAndImport('postly-files', remote, 'main')
+
+    const roots = inserted('folders').filter((f) => f.parent_id === 'NULL')
+    expect(roots.map((f) => f.name).sort()).toEqual(['Orders', 'Users'])
+    expect(roots.map((f) => f.id)).toContain(id)
+    expect(inserted('requests').map((r) => [r.name, r.method, r.scm_path]).sort()).toEqual([
+      ['Create order', 'POST', 'a.postly.json'],
+      ['Create user', 'POST', 'b.postly.json'],
+    ])
+  })
+
+  it('falls back to an OpenAPI file when there are no Postly files', async () => {
+    const remote = createRemote('openapi-repo', {
+      'docs/openapi.yaml': [
+        'openapi: 3.0.0', 'info: { title: Pets, version: "1" }', 'servers: [{ url: https://pets.test }]',
+        'paths:', '  /pets:', '    get: { tags: [pets], summary: List pets, responses: { "200": { description: ok } } }', '',
+      ].join('\n'),
+    })
+    const id = await discoverAndImport('openapi-repo', remote, 'main')
+
+    expect(inserted('folders').find((f) => f.id === id)).toMatchObject({ source: "'git'", integration_id: 'openapi-repo' })
+    expect(inserted('requests')).toEqual([expect.objectContaining({ name: 'List pets', method: 'GET', scm_path: 'docs/openapi.yaml' })])
+  })
+
+  it('updates the chosen collection instead of creating another one', async () => {
+    const remote = createRemote('existing', { 'a.postly.json': '{"$schema":"postly/v1","collections":[{"name":"Orders","requests":[{"name":"Ping"}]}]}' })
+    vi.mocked(queryOne).mockReturnValue({ id: 'col-1' })
+    expect(await discoverAndImport('existing', remote, 'main', { collectionId: 'col-1' })).toBe('col-1')
+    expect(inserted('folders')).toEqual([])
+    expect(inserted('requests')).toEqual([expect.objectContaining({ name: 'Ping', folder_id: 'col-1' })])
   })
 })

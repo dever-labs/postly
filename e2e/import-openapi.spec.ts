@@ -54,6 +54,9 @@ test.afterAll(async ({ window }) => {
 })
 
 test.describe('Import OpenAPI', () => {
+  // Specs share one app, and an earlier one may have left another sidebar tab open.
+  test.beforeEach(async ({ window }) => { await window.getByTestId('tab-apis').click() })
+
   test('previews a file with warnings, then imports it as a collection', async ({ window }) => {
     await window.getByTestId('btn-import').click()
     await window.locator('input[type="file"]:not([data-testid="import-folder-input"])').setInputFiles({ name: 'api.yaml', mimeType: 'application/yaml', buffer: Buffer.from(SPEC) })
