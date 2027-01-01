@@ -133,10 +133,14 @@ jobs:
           path: out/
           retention-days: 3
 
-  package-smoke-linux:
-    name: Packaging smoke · Linux x64
+  package-smoke:
+    name: Packaging smoke · ${{ matrix.os }}
     needs: [lint-and-typecheck, test]
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -150,7 +154,16 @@ jobs:
 
       - run: npm run build
 
-      - name: Validate Linux packaging config
-        # PR CI keeps this to the native Linux path for speed and reliability.
-        # Full multi-platform publishing remains validated on native release runners.
-        run: npx electron-builder --dir --linux --x64
+      - name: Package the app
+        # Unpacked and unsigned, for the runner's own platform only. Installers are built on release.
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: false
+        run: npx electron-builder --dir --publish never
+
+      - name: Start the packaged app and use it (Linux)
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run test:packaged
+
+      - name: Start the packaged app and use it
+        if: runner.os != 'Linux'
+        run: npm run test:packaged
