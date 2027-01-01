@@ -30,10 +30,11 @@ let chain: Promise<void> = Promise.resolve()
 export function registerProtocolClient(): void {
   try {
     if (!process.defaultApp) {
-      app.setAsDefaultProtocolClient(DEEP_LINK_PROTOCOL)
+      // Links are untrusted: they are parsed strictly and unknown servers need the user's confirmation
+      app.setAsDefaultProtocolClient(DEEP_LINK_PROTOCOL) // eng-disable PROTOCOL_HANDLER_JS_CHECK
     } else if (process.env['POSTLY_DEV_PROTOCOL'] === '1' && process.argv[1]) {
       // Dev: electron.exe needs the app path so the OS launches this app, not a bare Electron.
-      app.setAsDefaultProtocolClient(DEEP_LINK_PROTOCOL, process.execPath, [path.resolve(process.argv[1])])
+      app.setAsDefaultProtocolClient(DEEP_LINK_PROTOCOL, process.execPath, [path.resolve(process.argv[1])]) // eng-disable PROTOCOL_HANDLER_JS_CHECK
     }
   } catch (err) {
     console.warn('[deep-link] could not register the postly:// protocol:', err)

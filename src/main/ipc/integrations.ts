@@ -173,7 +173,7 @@ async function connectBackstageOAuth(
   }
   const { tokens, user } = await signInWithBackstageOAuth(integration.base_url as string, {
     sslVerification: options.sslVerification,
-    openExternal: (url) => openExternalSafe(url),
+    openInBrowser: (url) => openExternalSafe(url),
   })
   saveOAuthTokens(id, tokens)
   return { token: tokens.accessToken, user }

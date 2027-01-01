@@ -200,14 +200,15 @@ export async function authorizeAuthCode(config: OAuthConfig, sslVerification = t
   const s = session.fromPartition(partitionName)
   denySessionPermissions(s)
   if (!sslVerification) {
-    s.setCertificateVerifyProc((_req, callback) => callback(0))
+    // Only when the user turned SSL verification off for this config, and only in its own partition
+    s.setCertificateVerifyProc((_req, callback) => callback(0)) // eng-disable CERTIFICATE_VERIFY_PROC_JS_CHECK
   }
 
   const win = new BrowserWindow({
     width: 800,
     height: 600,
     autoHideMenuBar: true,
-    webPreferences: { ...SECURE_WEB_PREFERENCES, partition: partitionName }
+    webPreferences: { ...SECURE_WEB_PREFERENCES, contextIsolation: true, sandbox: true, disableBlinkFeatures: 'Auxclick', partition: partitionName }
   })
   lockDownAuthWindow(win, [redirectUri])
   // Register listener BEFORE loadURL so the redirect is caught even if

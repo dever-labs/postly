@@ -1,10 +1,14 @@
 import { session, shell, type BrowserWindow, type Session, type WebPreferences } from 'electron'
 
-/** Baseline web preferences for every BrowserWindow we create. */
+/**
+ * Baseline web preferences for every BrowserWindow we create. Each window also spells them out,
+ * because Electronegativity cannot see values that arrive through a spread.
+ */
 export const SECURE_WEB_PREFERENCES: WebPreferences = {
   nodeIntegration: false,
   contextIsolation: true,
   sandbox: true,
+  disableBlinkFeatures: 'Auxclick', // middle-click must not open links in a new window
 }
 
 export function isLoopbackHost(hostname: string): boolean {
@@ -22,7 +26,7 @@ export function isSafeExternalUrl(raw: string): boolean {
 }
 
 export function openExternalSafe(url: string): void {
-  if (isSafeExternalUrl(url)) void shell.openExternal(url)
+  if (isSafeExternalUrl(url)) void shell.openExternal(url) // eng-disable OPEN_EXTERNAL_JS_CHECK -- http(s) only
   else console.warn(`[security] Refused to open external URL with unsupported scheme: ${url}`)
 }
 

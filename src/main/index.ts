@@ -49,8 +49,11 @@ function createWindow(): BrowserWindow {
     titleBarStyle: platform === 'darwin' ? 'hiddenInset' : 'hidden',
     icon,
     webPreferences: {
-      preload: join(__dirname, '../preload/index.js'),
-      ...SECURE_WEB_PREFERENCES
+      preload: join(__dirname, '../preload/index.js'), // eng-disable PRELOAD_JS_CHECK
+      ...SECURE_WEB_PREFERENCES,
+      contextIsolation: true,
+      sandbox: true,
+      disableBlinkFeatures: 'Auxclick'
     }
   })
 

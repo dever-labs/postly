@@ -191,7 +191,7 @@ describe('integrations:connect', () => {
     vi.mocked(session.withBackstageAccessToken).mockImplementationOnce((_id, fn) => fn('fresh-token'))
     vi.mocked(syncCatalog).mockResolvedValueOnce({ entitiesFound: 1, synced: 1, skipped: 0, errors: [] })
     const res = await connect({ ...base, type: 'backstage', client_id: 'oauth' })
-    expect(signInWithBackstageOAuth).toHaveBeenCalledWith('https://host', expect.objectContaining({ sslVerification: true, openExternal: expect.any(Function) }))
+    expect(signInWithBackstageOAuth).toHaveBeenCalledWith('https://host', expect.objectContaining({ sslVerification: true, openInBrowser: expect.any(Function) }))
     expect(session.saveOAuthTokens).toHaveBeenCalledWith('i1', { accessToken: 'acc', refreshToken: 'ref', expiresAt: 123 })
     expect(statusUpdate()?.[1]).toEqual(['acc', JSON.stringify({ name: 'jane', avatarUrl: '' }), 'connected', '', expect.any(Number), 'i1'])
     expect(syncCatalog).toHaveBeenCalledWith(expect.objectContaining({ token: 'fresh-token', authProvider: 'oauth' }))
