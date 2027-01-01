@@ -152,9 +152,10 @@ export function IntegrationSetupPage() {
         const id = (createData as Record<string, unknown>).id as string
         if (bsProvider === 'token' && bsToken) await api.integrations.update({ id, token: bsToken })
         await api.integrations.update({ id, ssl_verification: bsSslVerification ? 'enabled' : 'disabled' })
-        const { error: connErr } = await api.integrations.connect({ id })
+        const { data: connData, error: connErr } = await api.integrations.connect({ id })
         if (connErr) { setError(connErr); setConnecting(false); return }
-        setConnectedUser({ name: 'Backstage', avatarUrl: '' })
+        const u = (connData as Record<string, unknown>)?.connected_user
+        try { setConnectedUser(typeof u === 'string' ? JSON.parse(u) : null) } catch { /* ok */ }
         setPhase('done')
         await loadIntegrations()
         await loadCollections()
