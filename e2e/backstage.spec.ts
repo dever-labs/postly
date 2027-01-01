@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto'
 import path from 'node:path'
 import type { ElectronApplication, Page } from '@playwright/test'
 import { test, expect } from './fixtures'
+import { reloadApp } from './helpers'
 import { ensureMocklyServer, type MocklyHttpMock, type MocklyServer } from '../src/main/services/__tests__/helpers/mockly-driver'
 
 const MAIN = path.join(__dirname, '..', 'out', 'main', 'index.js')
@@ -116,12 +117,40 @@ test.describe.serial('Backstage source', () => {
     await backstage?.stop()
   })
 
-  test('signs in with OAuth and imports the catalog', async ({ window, electronApp }) => {
+  async function connectThroughSetupPage(window: Page) {
     await window.getByText('Connect a source').click()
     await window.getByText('Backstage software catalog').click()
     await window.getByLabel('Base URL').fill(base)
     await window.getByRole('button', { name: 'OAuth', exact: true }).click()
     await window.getByRole('button', { name: 'Connect', exact: true }).click()
+  }
+
+  test('a failed sign-in shows the error and leaves no source behind', async ({ window }) => {
+    await backstage.patchMock('metadata', { status: 404 })
+    await connectThroughSetupPage(window)
+    await expect(window.getByText(/does not advertise an OAuth authorization server/)).toBeVisible()
+    await expect.poll(() => backstageSources(window)).toEqual([])
+    await backstage.patchMock('metadata', { status: 200 })
+    await window.getByRole('button', { name: 'Back', exact: true }).click()
+  })
+
+  test('says so when sign-in works but the catalog cannot be read', async ({ window, electronApp }) => {
+    await backstage.patchMock('apis', { status: 500 })
+    await connectThroughSetupPage(window)
+    await expect(window.getByText('Connected as jane')).toBeVisible()
+    await expect(window.getByText(/Catalog sync failed: .*500/)).toBeVisible()
+
+    // start over for the tests below
+    await backstage.patchMock('apis', { status: 200 })
+    const [source] = await backstageSources(window)
+    await window.evaluate((id) => window.api.integrations.delete({ id }), source.id as string)
+    await reloadApp(window)
+    await backstage.clearAllCalls()
+    await electronApp.evaluate(() => { (globalThis as Stubbed).authorizeUrls = [] })
+  })
+
+  test('signs in with OAuth and imports the catalog', async ({ window, electronApp }) => {
+    await connectThroughSetupPage(window)
     await expect(window.getByText('Connected as jane')).toBeVisible()
     await expect(window.getByText(API, { exact: true }).first()).toBeVisible()
 

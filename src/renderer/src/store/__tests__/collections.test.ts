@@ -20,7 +20,7 @@ beforeEach(async () => {
   vi.resetAllMocks()
   vi.spyOn(console, 'error').mockImplementation(() => {})
   const ok = { data: true }
-  for (const fn of [api.folders.update, api.folders.delete, api.folders.rename, api.requests.delete, api.reorder]) fn.mockResolvedValue(ok)
+  for (const fn of [api.folders.update, api.folders.delete, api.folders.rename, api.folders.moveSource, api.requests.delete, api.reorder]) fn.mockResolvedValue(ok)
   api.folders.list.mockResolvedValue({ data: [folder('col', null), folder('a', 'col', 0), folder('b', 'col', 1), folder('nested', 'a'), folder('other', null, 1)] })
   api.requests.listAll.mockResolvedValue({ data: [request('r1', 'a', 0), request('r2', 'a', 1), request('r3', 'a', 2), request('r4', 'nested'), request('r5', 'other')] })
   await store().load()
@@ -104,6 +104,21 @@ describe('moving', () => {
     await store().moveFolder('a', null, 'col')
     expect([...store().collections].sort((x, y) => x.sortOrder - y.sortOrder).map((c) => c.id)).toEqual(['a', 'col', 'other'])
     expect(store().groups.find((g) => g.id === 'b')?.sortOrder).toBe(0)
+  })
+})
+
+describe('when a move cannot be saved', () => {
+  const order = () => [...store().folders.map((f) => [f.id, f.parentId, f.source, f.sortOrder]), ...store().requests.map((r) => [r.id, r.folderId, r.sortOrder])]
+
+  it.each<[string, () => void, () => Promise<void>]>([
+    ['moveRequestToFolder', () => api.reorder.mockResolvedValueOnce({ error: 'disk full' }), () => store().moveRequestToFolder('r1', 'other', null)],
+    ['moveFolder', () => api.reorder.mockResolvedValueOnce({ error: 'disk full' }), () => store().moveFolder('a', null, null)],
+    ['moveCollectionToSource', () => api.folders.moveSource.mockResolvedValueOnce({ error: 'disk full' }), () => store().moveCollectionToSource('col', 'git')],
+  ])('%s puts everything back', async (_name, fail, act) => {
+    const before = order()
+    fail()
+    await act()
+    expect(order()).toEqual(before)
   })
 })
 
