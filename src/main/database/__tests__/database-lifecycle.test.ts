@@ -40,6 +40,25 @@ afterEach(() => {
 afterAll(() => dirs.forEach((d) => fs.rmSync(d, { recursive: true, force: true })))
 
 describe('database lifecycle', () => {
+  it('encrypts the database later when the OS key was not saved yet', async () => {
+    const platform = process.platform
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    vi.useFakeTimers()
+    try {
+      state.available = true
+      const header = () => fs.readFileSync(path.join(state.dir, 'postly.db')).subarray(0, 10).toString()
+      await initDatabase()
+      expect(header()).toBe('SQLite for')
+      vi.advanceTimersByTime(15_000)
+      expect(header()).toBe('SQLite for') // still not saved: keeps waiting
+      fs.writeFileSync(path.join(state.dir, 'Local State'), '{"os_crypt":{"encrypted_key":"abc"}}')
+      vi.advanceTimersByTime(15_000)
+      expect(header()).toBe('POSTLYENC1')
+    } finally {
+      Object.defineProperty(process, 'platform', { value: platform })
+    }
+  })
+
   it('flushPersist writes a pending debounced save immediately', async () => {
     await initDatabase()
     const file = path.join(state.dir, 'postly.db')

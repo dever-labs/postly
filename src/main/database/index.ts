@@ -3,12 +3,13 @@ import { app } from 'electron'
 import path from 'path'
 import fs from 'fs'
 import { migrations } from './migrations'
-import { encryptDb, decryptDb, isEncrypted } from './db-crypto'
+import { encryptDb, decryptDb, isEncrypted, isEncryptionPending } from './db-crypto'
 
 let db: Database
 let SQL: SqlJsStatic
 let dbPath: string
 export const PERSIST_DEBOUNCE_MS = 250
+const ENCRYPT_RETRY_MS = 15_000
 
 let sqlJsPromise: Promise<SqlJsStatic> | null = null
 let deferredPersistTimer: ReturnType<typeof setTimeout> | null = null
@@ -64,6 +65,20 @@ export async function initDatabase(): Promise<void> {
   `)
   // A full export + encrypt + write scales with DB size; skip it when startup changed nothing.
   if (needsPersist || totalChanges() !== changesBefore || schemaVersion() !== schemaBefore) persistDb()
+  encryptWhenPossible()
+}
+
+/** Encrypts a database that had to be written unencrypted, as soon as the OS key is safely on disk. */
+function encryptWhenPossible(): void {
+  if (!isEncryptionPending()) return
+  setTimeout(() => {
+    try {
+      if (isEncryptionPending()) encryptWhenPossible()
+      else persistDb()
+    } catch (err) {
+      console.error('Failed to encrypt database:', err)
+    }
+  }, ENCRYPT_RETRY_MS).unref()
 }
 
 function schemaVersion(): number {

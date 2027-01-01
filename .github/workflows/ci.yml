@@ -155,10 +155,12 @@ jobs:
       - run: npm run build
 
       - name: Package the app
-        # Unpacked and unsigned, for the runner's own platform only. Installers are built on release.
+        # Unpacked and without a certificate, for the runner's own platform only. Installers are built on release.
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: false
-        run: npx electron-builder --dir --publish never
+          CSC_FOR_PULL_REQUEST: true
+        # identity "-" is an ad-hoc signature, as in release.yml
+        run: npx electron-builder --dir --publish never --config.mac.identity=- --config.mac.hardenedRuntime=false
 
       - name: Start the packaged app and use it (Linux)
         if: runner.os == 'Linux'

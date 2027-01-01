@@ -99,8 +99,9 @@ test.describe.serial('Packaged app', () => {
     await expect(app!.page.getByTestId('app-root')).toBeVisible()
   })
 
-  test('still has the data after a restart', async () => {
-    await app!.page.waitForTimeout(1_500) // the database is written shortly after a change
+  // stop() kills the app, abruptly on Windows. This soon after the very first start, that used to lose
+  // the key of the encrypted database there. On macOS it covers access to the app's own keychain entry.
+  test('still has the data after being killed and started again', async () => {
     await stop()
     const { page, problems } = await start()
     await expect(page.getByText('Packaged', { exact: true }).first()).toBeVisible()

@@ -13,8 +13,28 @@ export function isEncrypted(data: Uint8Array): boolean {
 }
 
 /**
+ * On Windows, safeStorage's own key lives in Chromium's `Local State` file. On the very first start
+ * that file is only written after several seconds. If the app dies before then, everything encrypted
+ * so far can never be decrypted again.
+ */
+function isOsKeySaved(): boolean {
+  if (process.platform !== 'win32') return true
+  try {
+    const localState = JSON.parse(fs.readFileSync(path.join(app.getPath('userData'), 'Local State'), 'utf8'))
+    return Boolean(localState.os_crypt?.encrypted_key)
+  } catch {
+    return false
+  }
+}
+
+/** True when the database has to stay unencrypted for now, but can be encrypted shortly. */
+export function isEncryptionPending(): boolean {
+  return safeStorage.isEncryptionAvailable() && !isOsKeySaved()
+}
+
+/**
  * Returns the data key protected by the OS keychain (safeStorage), creating it
- * on first use. Returns null when OS-level encryption is unavailable.
+ * on first use. Returns null when OS-level encryption is unavailable, or not safe to use yet.
  */
 function getDataKey(): Buffer | null {
   if (!safeStorage.isEncryptionAvailable()) return null
@@ -23,6 +43,7 @@ function getDataKey(): Buffer | null {
     const b64 = safeStorage.decryptString(fs.readFileSync(keyPath))
     return Buffer.from(b64, 'base64')
   }
+  if (!isOsKeySaved()) return null
   const key = crypto.randomBytes(32)
   fs.writeFileSync(keyPath, safeStorage.encryptString(key.toString('base64')), { mode: 0o600 })
   return key
