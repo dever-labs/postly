@@ -2,6 +2,13 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <!--
+      Dev strips this policy (electron.vite.config.ts).
+      style-src: Monaco and Tailwind inject inline styles. http(s) styles, fonts and images are for the
+      response Preview iframe, which inherits this policy and is sandboxed without allow-scripts;
+      images are also avatars. connect-src: all network access goes through the main process via IPC.
+    -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' http: https:; img-src 'self' data: blob: http: https:; font-src 'self' data: http: https:; worker-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'" /> <!-- eng-disable CSP_GLOBAL_CHECK -->
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Postly</title>
   </head>

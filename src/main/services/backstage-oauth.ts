@@ -344,7 +344,7 @@ export function userFromAccessToken(accessToken: string): OAuthUser {
 // ─── Whole flow ───────────────────────────────────────────────────────────────
 
 export async function signInWithBackstageOAuth(baseUrl: string, options: RequestOptions & {
-  openExternal: (url: string) => void | Promise<void>
+  openInBrowser: (url: string) => void | Promise<void>
   timeoutMs?: number
 }): Promise<{ tokens: OAuthTokens; user: OAuthUser }> {
   const meta = await discoverAuthorizationServer(baseUrl, options)
@@ -352,7 +352,7 @@ export async function signInWithBackstageOAuth(baseUrl: string, options: Request
   const state = generateState()
   const callback = await startLoopbackCallback(state, options.timeoutMs)
   try {
-    await options.openExternal(buildAuthorizationUrl(meta, {
+    await options.openInBrowser(buildAuthorizationUrl(meta, {
       clientId: POSTLY_OAUTH_CLIENT_ID,
       redirectUri: callback.redirectUri,
       state,

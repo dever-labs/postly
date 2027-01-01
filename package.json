@@ -168,7 +168,33 @@
     "underscore": "^1.13.8",
     "http-cache-semantics": "^4.3.0",
     "source-map-js": "^1.2.2",
-    "@electron/get": "^5.1.0"
+    "@electron/get": "^5.1.0",
+    "tar": "^8.2.4",
+    "app-builder-lib": {
+      "minimatch": "^11.0.33",
+      "semver": "^7.8.6",
+      "@electron/asar": {
+        "minimatch": "^3.0.4"
+      },
+      "dir-compare": {
+        "minimatch": "^3.0.5"
+      },
+      "filelist": {
+        "minimatch": "^5.0.1"
+      }
+    },
+    "@electron/universal": {
+      "minimatch": "^11.0.33",
+      "@electron/asar": {
+        "minimatch": "^3.0.4"
+      },
+      "dir-compare": {
+        "minimatch": "^3.0.5"
+      }
+    },
+    "electron-updater": {
+      "semver": "^7.8.6"
+    }
   },
   "devDependencies": {
     "@dever-labs/mockly-driver": "^0.17.0",

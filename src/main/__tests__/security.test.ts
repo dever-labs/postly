@@ -195,6 +195,6 @@ describe('lockDownAuthWindow', () => {
 
 describe('SECURE_WEB_PREFERENCES', () => {
   it('enforces sandbox + context isolation without node integration', () => {
-    expect(SECURE_WEB_PREFERENCES).toEqual({ nodeIntegration: false, contextIsolation: true, sandbox: true })
+    expect(SECURE_WEB_PREFERENCES).toEqual({ nodeIntegration: false, contextIsolation: true, sandbox: true, disableBlinkFeatures: 'Auxclick' })
   })
 })

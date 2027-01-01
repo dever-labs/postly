@@ -186,7 +186,7 @@ export async function startGitHubOAuth(args: {
   const authorizeUrl = `${args.baseUrl}/login/oauth/authorize?client_id=${encodeURIComponent(args.clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&scope=repo,read:org&state=${state}`
   const partition = `scm-oauth-${crypto.randomBytes(8).toString('hex')}`
   denySessionPermissions(session.fromPartition(partition))
-  const win = new BrowserWindow({ width: 900, height: 700, title: 'Connect to GitHub', autoHideMenuBar: true, webPreferences: { ...SECURE_WEB_PREFERENCES, partition } })
+  const win = new BrowserWindow({ width: 900, height: 700, title: 'Connect to GitHub', autoHideMenuBar: true, webPreferences: { ...SECURE_WEB_PREFERENCES, contextIsolation: true, sandbox: true, disableBlinkFeatures: 'Auxclick', partition } })
   lockDownAuthWindow(win, [redirectUri])
   win.loadURL(authorizeUrl)
   let code: string
@@ -214,7 +214,7 @@ export async function startGitLabOAuth(args: {
   const authorizeUrl = `${args.baseUrl}/oauth/authorize?client_id=${encodeURIComponent(args.clientId)}&redirect_uri=${encodeURIComponent(redirectUri)}&response_type=code&scope=api&state=${state}&code_challenge=${codeChallenge}&code_challenge_method=S256`
   const partition = `scm-oauth-${crypto.randomBytes(8).toString('hex')}`
   denySessionPermissions(session.fromPartition(partition))
-  const win = new BrowserWindow({ width: 900, height: 700, title: 'Connect to GitLab', autoHideMenuBar: true, webPreferences: { ...SECURE_WEB_PREFERENCES, partition } })
+  const win = new BrowserWindow({ width: 900, height: 700, title: 'Connect to GitLab', autoHideMenuBar: true, webPreferences: { ...SECURE_WEB_PREFERENCES, contextIsolation: true, sandbox: true, disableBlinkFeatures: 'Auxclick', partition } })
   lockDownAuthWindow(win, [redirectUri])
   win.loadURL(authorizeUrl)
   let code: string

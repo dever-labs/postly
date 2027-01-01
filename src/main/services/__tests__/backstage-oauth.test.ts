@@ -329,7 +329,7 @@ describe('signInWithBackstageOAuth', () => {
   it('runs discovery → browser → loopback → code exchange with PKCE', async () => {
     let opened = ''
     const result = await signInWithBackstageOAuth(base, {
-      openExternal: async (url) => { opened = url; await browser(url) },
+      openInBrowser: async (url) => { opened = url; await browser(url) },
     })
     expect(new URL(opened).origin + new URL(opened).pathname).toBe(`${base}/api/auth/v1/authorize`)
     expect(result.user).toEqual({ name: 'jane.doe', entityRef: 'user:default/jane.doe' })
@@ -342,7 +342,7 @@ describe('signInWithBackstageOAuth', () => {
 
   it('fails when the callback state was tampered with, without exchanging the code', async () => {
     await expect(signInWithBackstageOAuth(base, {
-      openExternal: async (url) => { await browser(url, (cb) => cb.searchParams.set('state', 'forged')) },
+      openInBrowser: async (url) => { await browser(url, (cb) => cb.searchParams.set('state', 'forged')) },
     })).rejects.toThrow(/state mismatch/)
     expect(fake.tokenRequests).toHaveLength(0)
   })

@@ -297,7 +297,7 @@ export async function authenticateWithBackstage(
     height: 700,
     title: `Sign in to Backstage via ${safeProvider}`,
     autoHideMenuBar: true,
-    webPreferences: { ...SECURE_WEB_PREFERENCES, partition },
+    webPreferences: { ...SECURE_WEB_PREFERENCES, contextIsolation: true, sandbox: true, disableBlinkFeatures: 'Auxclick', partition },
   })
   lockDownAuthWindow(win)
 
