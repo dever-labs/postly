@@ -1,5 +1,5 @@
 import initSqlJs, { Database, SqlJsStatic } from 'sql.js'
-import { app } from 'electron'
+import { app, safeStorage } from 'electron'
 import path from 'path'
 import fs from 'fs'
 import { migrations } from './migrations'
@@ -9,7 +9,10 @@ let db: Database
 let SQL: SqlJsStatic
 let dbPath: string
 export const PERSIST_DEBOUNCE_MS = 250
-const ENCRYPT_RETRY_MS = 15_000
+const ENCRYPT_RETRY_MS = 5_000
+
+/** What was last written, not what should have been: the OS key can get saved in the middle of a write. */
+let plaintextOnDisk = false
 
 let sqlJsPromise: Promise<SqlJsStatic> | null = null
 let deferredPersistTimer: ReturnType<typeof setTimeout> | null = null
@@ -31,6 +34,7 @@ export async function initDatabase(): Promise<void> {
 
   // Plaintext or brand-new files are always rewritten so they get encrypted/created.
   let needsPersist = true
+  plaintextOnDisk = false
   if (fs.existsSync(dbPath)) {
     const raw = fs.readFileSync(dbPath)
     needsPersist = !isEncrypted(raw)
@@ -68,16 +72,21 @@ export async function initDatabase(): Promise<void> {
   encryptWhenPossible()
 }
 
-/** Encrypts a database that had to be written unencrypted, as soon as the OS key is safely on disk. */
+function encryptNow(): void {
+  if (!plaintextOnDisk || !safeStorage.isEncryptionAvailable() || isEncryptionPending()) return
+  try {
+    persistDb()
+  } catch (err) {
+    console.error('Failed to encrypt database:', err)
+  }
+}
+
+/** Keeps trying to encrypt a database that had to be written unencrypted. */
 function encryptWhenPossible(): void {
-  if (!isEncryptionPending()) return
+  if (!plaintextOnDisk || !safeStorage.isEncryptionAvailable()) return
   setTimeout(() => {
-    try {
-      if (isEncryptionPending()) encryptWhenPossible()
-      else persistDb()
-    } catch (err) {
-      console.error('Failed to encrypt database:', err)
-    }
+    encryptNow()
+    encryptWhenPossible()
   }, ENCRYPT_RETRY_MS).unref()
 }
 
@@ -403,6 +412,7 @@ export function persistDb(): void {
   const tmp = `${dbPath}.tmp`
   fs.writeFileSync(tmp, data, { mode: 0o600 })
   fs.renameSync(tmp, dbPath)
+  plaintextOnDisk = !isEncrypted(data)
 }
 
 /**
@@ -421,12 +431,14 @@ export function schedulePersist(delayMs = PERSIST_DEBOUNCE_MS): void {
   }, delayMs)
 }
 
-/** Persist immediately if a debounced write is pending. Call on app quit. */
+/** Persist immediately if a debounced write or encryption is pending. Call on app quit. */
 export function flushPersist(): void {
-  if (!deferredPersistTimer) return
-  clearTimeout(deferredPersistTimer)
-  deferredPersistTimer = null
-  persistDb()
+  if (deferredPersistTimer) {
+    clearTimeout(deferredPersistTimer)
+    deferredPersistTimer = null
+    persistDb()
+  }
+  encryptNow()
 }
 
 /**
