@@ -116,6 +116,32 @@ describe('integrations:update', () => {
   })
 })
 
+describe('integrations:update on a signed-in backstage oauth source', () => {
+  const row = { type: 'backstage', base_url: 'https://old', client_id: 'oauth' }
+  const update = (fields: Record<string, unknown>) => handlers['postly:integrations:update'](null, { id: 'i1', ...fields })
+
+  it.each([
+    ['the base URL changes', { base_url: 'https://new', client_id: 'oauth' }],
+    ['the base URL changes (camelCase)', { baseUrl: 'https://new' }],
+    ['the provider changes', { base_url: 'https://old', client_id: 'token' }],
+  ])('ends the old session before saving when %s', async (_name, fields) => {
+    mockQ1.mockReturnValueOnce(row)
+    let writesBeforeSignOut = -1
+    vi.mocked(session.signOutBackstageOAuth).mockImplementationOnce(async () => { writesBeforeSignOut = mockRun.mock.calls.length })
+    expect(await update(fields)).toEqual({ data: true })
+    expect(session.signOutBackstageOAuth).toHaveBeenCalledWith('i1')
+    expect(writesBeforeSignOut).toBe(0)
+    expect(mockRun).toHaveBeenCalledTimes(2)
+  })
+
+  it('keeps the session when neither changes', async () => {
+    mockQ1.mockReturnValueOnce(row)
+    await update({ name: 'Renamed', base_url: 'https://old', client_id: 'oauth' })
+    expect(session.signOutBackstageOAuth).not.toHaveBeenCalled()
+    expect(mockRun).toHaveBeenCalledTimes(1)
+  })
+})
+
 describe('integrations:connect', () => {
   it('git: tests connectivity, stores detected default branch and connects', async () => {
     vi.mocked(testConnectivity).mockResolvedValueOnce({ name: 'Me', defaultBranch: 'trunk' })

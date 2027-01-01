@@ -57,6 +57,7 @@ export function registerIntegrationHandlers(): void {
         else if (args[camel] !== undefined) { fields.push(`${key} = ?`); values.push(args[camel]) }
       }
       if (fields.length === 0) return { data: true }
+      await endOAuthSessionIfRetargeted(args.id, args.base_url ?? args.baseUrl, args.client_id ?? args.clientId)
       fields.push('updated_at = ?'); values.push(Date.now(), args.id)
       run(`UPDATE integrations SET ${fields.join(', ')} WHERE id = ?`, values)
       return { data: true }
@@ -136,6 +137,21 @@ export function registerIntegrationHandlers(): void {
       return { error: String(err) }
     }
   })
+}
+
+/**
+ * OAuth tokens belong to the server that issued them. When an edit points the
+ * source at another URL or sign-in method, revoke and forget them first (while
+ * the row still has the old URL), so a reconnect can't send them elsewhere.
+ */
+async function endOAuthSessionIfRetargeted(id: string, baseUrl: unknown, clientId: unknown): Promise<void> {
+  if (baseUrl === undefined && clientId === undefined) return
+  const row = queryOne<Record<string, unknown>>('SELECT type, base_url, client_id FROM integrations WHERE id = ?', [id])
+  if (row?.type !== 'backstage' || row.client_id !== 'oauth') return
+  const retargeted = (baseUrl !== undefined && baseUrl !== row.base_url) || (clientId !== undefined && clientId !== 'oauth')
+  if (!retargeted) return
+  await signOutBackstageOAuth(id)
+  run('UPDATE integrations SET connected_user = ?, status = ?, updated_at = ? WHERE id = ?', ['', 'disconnected', Date.now(), id])
 }
 
 /**
