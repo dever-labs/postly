@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterAll } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach, afterAll } from 'vitest'
 import fs from 'fs'
 import os from 'os'
 import path from 'path'
@@ -14,7 +14,7 @@ vi.mock('electron', () => ({
   }
 }))
 
-import { encryptDb, decryptDb, isEncrypted } from '../db-crypto'
+import { encryptDb, decryptDb, isEncrypted, isEncryptionPending } from '../db-crypto'
 
 const plain = Buffer.from('SQLite format 3\0 secret-token-123')
 
@@ -55,5 +55,35 @@ describe('db-crypto', () => {
     const enc = encryptDb(plain)
     enc[enc.length - 1] ^= 1
     expect(() => decryptDb(enc)).toThrow()
+  })
+})
+
+describe('on Windows, before the OS key is saved', () => {
+  const platform = process.platform
+  const localState = path.join(state.dir, 'Local State')
+  beforeEach(() => {
+    fs.rmSync(localState, { force: true })
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+  })
+  afterEach(() => { Object.defineProperty(process, 'platform', { value: platform }) })
+
+  it.each([['missing', null], ['half-written', '{"os_cry'], ['without a key', '{"os_crypt":{}}']])('stays readable while Local State is %s', (_name, content) => {
+    if (content) fs.writeFileSync(localState, content)
+    expect(isEncryptionPending()).toBe(true)
+    expect(encryptDb(plain).equals(plain)).toBe(true)
+    expect(fs.existsSync(path.join(state.dir, 'postly.key'))).toBe(false)
+  })
+
+  it('encrypts once the key is saved', () => {
+    fs.writeFileSync(localState, '{"os_crypt":{"encrypted_key":"abc"}}')
+    expect(isEncryptionPending()).toBe(false)
+    const enc = encryptDb(plain)
+    expect(isEncrypted(enc)).toBe(true)
+    expect(decryptDb(enc).equals(plain)).toBe(true)
+  })
+
+  it('is not pending when there is no OS encryption at all', () => {
+    state.available = false
+    expect(isEncryptionPending()).toBe(false)
   })
 })

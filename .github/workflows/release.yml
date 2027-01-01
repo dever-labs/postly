@@ -171,11 +171,18 @@ jobs:
         run: |
           # Unset signing vars if the secrets are not configured — an empty
           # string causes electron-builder to resolve it as a path (the cwd).
-          [ -z "$CSC_LINK" ] && unset CSC_LINK || true
+          # Without a certificate, macOS apps get an ad-hoc signature ("-"). Leaving them unsigned makes
+          # the signature invalid, and macOS then denies the app its own keychain entry on the second
+          # start, so the encrypted database cannot be opened. Hardened runtime needs a real certificate.
+          SIGNING=()
+          if [ -z "$CSC_LINK" ]; then
+            unset CSC_LINK
+            SIGNING=(--config.mac.identity=- --config.mac.hardenedRuntime=false)
+          fi
 
           VERSION="${{ github.event.release.tag_name }}"
           VERSION="${VERSION#v}"
-          npx electron-builder --${{ matrix.platform }} --publish always \
+          npx electron-builder --${{ matrix.platform }} --publish always "${SIGNING[@]}" \
             --config.extraMetadata.version="$VERSION"
 
       - name: Collect provenance subjects

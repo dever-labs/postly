@@ -178,3 +178,52 @@ describe('database lifecycle', () => {
     expect(fs.readFileSync(path.join(state.dir, 'postly.db')).subarray(0, 6).toString()).not.toBe('SQLite')
   })
 })
+
+describe('on Windows, when the OS key is not saved yet', () => {
+  const platform = process.platform
+  const header = () => fs.readFileSync(path.join(state.dir, 'postly.db')).subarray(0, 10).toString()
+  const saveOsKey = () => fs.writeFileSync(path.join(state.dir, 'Local State'), '{"os_crypt":{"encrypted_key":"abc"}}')
+  beforeEach(() => {
+    Object.defineProperty(process, 'platform', { value: 'win32' })
+    state.available = true
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.clearAllTimers()
+    Object.defineProperty(process, 'platform', { value: platform })
+  })
+
+  it('encrypts the database once the key is saved', async () => {
+    await initDatabase()
+    vi.advanceTimersByTime(20_000)
+    expect(header()).toBe('SQLite for')
+    saveOsKey()
+    vi.advanceTimersByTime(20_000)
+    expect(header()).toBe('POSTLYENC1')
+  })
+
+  it('encrypts on quit, even with no other change to save', async () => {
+    await initDatabase()
+    saveOsKey()
+    flushPersist()
+    expect(header()).toBe('POSTLYENC1')
+  })
+
+  it('still encrypts when the key is saved while the database is being written', async () => {
+    const rename = fs.renameSync
+    vi.spyOn(fs, 'renameSync').mockImplementationOnce((from, to) => { saveOsKey(); rename(from, to) })
+    await initDatabase()
+    expect(header()).toBe('SQLite for')
+    vi.advanceTimersByTime(20_000)
+    expect(header()).toBe('POSTLYENC1')
+  })
+
+  it('tries again when encrypting fails', async () => {
+    await initDatabase()
+    saveOsKey()
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(fs, 'renameSync').mockImplementationOnce(() => { throw new Error('EBUSY') })
+    vi.advanceTimersByTime(40_000)
+    expect(header()).toBe('POSTLYENC1')
+  })
+})
