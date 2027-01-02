@@ -29,6 +29,14 @@ export function registerEnvironmentHandlers(): void {
     } catch (err) { return { error: String(err) } }
   })
 
+  ipcMain.handle('postly:environments:update', async (_, args: { id: string; color?: string | null; isProtected?: boolean }) => {
+    try {
+      if (args.color !== undefined) run('UPDATE environments SET color = ?, updated_at = ? WHERE id = ?', [args.color, Date.now(), args.id])
+      if (args.isProtected !== undefined) run('UPDATE environments SET is_protected = ?, updated_at = ? WHERE id = ?', [args.isProtected ? 1 : 0, Date.now(), args.id])
+      return { data: true }
+    } catch (err) { return { error: String(err) } }
+  })
+
   ipcMain.handle('postly:environments:delete', async (_, args: { id: string }) => {
     try {
       run('DELETE FROM environments WHERE id = ?', [args.id])
@@ -37,10 +45,10 @@ export function registerEnvironmentHandlers(): void {
     } catch (err) { return { error: String(err) } }
   })
 
-  ipcMain.handle('postly:environments:set-active', async (_, args: { id: string }) => {
+  ipcMain.handle('postly:environments:set-active', async (_, args: { id: string | null }) => {
     try {
       run('UPDATE environments SET is_active = 0')
-      run('UPDATE environments SET is_active = 1, updated_at = ? WHERE id = ?', [Date.now(), args.id])
+      if (args.id) run('UPDATE environments SET is_active = 1, updated_at = ? WHERE id = ?', [Date.now(), args.id])
       return { data: true }
     } catch (err) { return { error: String(err) } }
   })

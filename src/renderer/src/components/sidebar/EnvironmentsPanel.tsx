@@ -4,6 +4,7 @@ import { useEnvironmentsStore } from '@/store/environments'
 import { useUIStore } from '@/store/ui'
 import { duplicateEnvironment } from '@/lib/duplicateActions'
 import { deleteEnvironmentWithConfirm } from '@/lib/deleteActions'
+import { DOT_CLASSES } from '@/lib/environmentColors'
 import { cn } from '@/lib/utils'
 
 function InlineInput({ onConfirm, onCancel }: { onConfirm: (v: string) => void; onCancel: () => void }) {
@@ -79,6 +80,7 @@ export function EnvironmentsPanel() {
               </button>
 
               <span className="flex-1 truncate">{env.name}</span>
+              {env.color && <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-sm', DOT_CLASSES[env.color])} />}
 
               <button
                 onClick={(e) => { e.stopPropagation(); void duplicateEnvironment(env.id) }}

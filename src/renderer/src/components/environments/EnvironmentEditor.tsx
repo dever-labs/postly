@@ -2,6 +2,7 @@ import { Check, Eye, EyeOff, Plus, RotateCcw, Save, Search, Trash2 } from 'lucid
 import React, { useEffect, useRef, useState } from 'react'
 import { useEnvironmentsStore } from '@/store/environments'
 import { useUIStore } from '@/store/ui'
+import { EnvironmentOptions } from '@/components/environments/EnvironmentOptions'
 import { deleteEnvironmentWithConfirm } from '@/lib/deleteActions'
 import { cn } from '@/lib/utils'
 import type { EnvVar } from '@/types'
@@ -284,6 +285,7 @@ export function EnvironmentEditor() {
 
       {/* Variables */}
       <div className="flex-1 overflow-y-auto px-6 py-5">
+        <EnvironmentOptions environment={env} />
         <div className="mb-3 flex items-center justify-between gap-3">
           <div className="relative flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-th-text-faint" />

@@ -261,6 +261,9 @@ function runMigrations(): void {
   addColumnIfMissing('integrations', 'ssl_verification', `TEXT NOT NULL DEFAULT 'enabled'`)
   // Backstage OAuth sign-in: when the access token expires (epoch ms, 0 = unknown)
   addColumnIfMissing('integrations', 'token_expires_at', 'INTEGER NOT NULL DEFAULT 0')
+  addColumnIfMissing('environments', 'color', 'TEXT')
+  // Ask before sending requests that change something
+  addColumnIfMissing('environments', 'is_protected', 'INTEGER NOT NULL DEFAULT 0')
 
   db.run(`CREATE TABLE IF NOT EXISTS folders (
     id TEXT PRIMARY KEY,

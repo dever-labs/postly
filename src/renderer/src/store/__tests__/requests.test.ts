@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest'
 
 const mockHttpExecute = vi.fn()
 const mockHttpCancel = vi.fn()
@@ -31,6 +31,10 @@ vi.mock('../collections', () => ({
   },
 }))
 
+const askToConfirm = vi.fn()
+vi.mock('../ui', () => ({ useUIStore: { getState: () => ({ askToConfirm }) } }))
+
+import { useEnvironmentsStore } from '../environments'
 import { clearKeptResponses, useRequestsStore } from '../requests'
 import type { Request } from '@/types'
 
@@ -450,5 +454,44 @@ describe('useRequestsStore — streaming responses', () => {
     finish({ data: makeResponse() })
     await sending
     vi.runOnlyPendingTimers()
+  })
+})
+
+describe('protected environments', () => {
+  const open = (overrides: Partial<Request>, isProtected = true) => {
+    mockHttpExecute.mockResolvedValue({ data: makeResponse() })
+    useEnvironmentsStore.setState({ activeEnv: { id: 'e', name: 'Prod', isActive: true, color: null, isProtected } })
+    useRequestsStore.setState({ activeRequestId: 'req-1', editingRequest: makeRequest(overrides), isLoading: false })
+  }
+  afterEach(() => useEnvironmentsStore.setState({ activeEnv: null }))
+
+  it.each([
+    ['DELETE', { method: 'DELETE' }, true],
+    ['GET', { method: 'GET' }, false],
+    ['a GraphQL query', { protocol: 'graphql', method: 'POST', bodyContent: 'query { mutations }' }, false],
+    ['a GraphQL mutation', { protocol: 'graphql', method: 'POST', bodyContent: '# note\nmutation M { a }' }, true],
+  ] as [string, Partial<Request>, boolean][])('%s', async (_, overrides, asks) => {
+    open(overrides)
+    await useRequestsStore.getState().sendRequest()
+    expect(askToConfirm).toHaveBeenCalledTimes(asks ? 1 : 0)
+    expect(mockHttpExecute).toHaveBeenCalledTimes(asks ? 0 : 1)
+  })
+
+  it('sends after confirming, but not when another request was opened meanwhile', async () => {
+    open({ method: 'DELETE' })
+    await useRequestsStore.getState().sendRequest()
+    const { onConfirm } = askToConfirm.mock.calls[0][0] as { onConfirm: () => void }
+    useRequestsStore.setState({ activeRequestId: 'other' })
+    onConfirm()
+    expect(mockHttpExecute).not.toHaveBeenCalled()
+    useRequestsStore.setState({ activeRequestId: 'req-1' })
+    onConfirm()
+    expect(mockHttpExecute).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not ask in other environments', async () => {
+    open({ method: 'DELETE' }, false)
+    await useRequestsStore.getState().sendRequest()
+    expect(mockHttpExecute).toHaveBeenCalledTimes(1)
   })
 })

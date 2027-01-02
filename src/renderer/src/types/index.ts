@@ -1,3 +1,4 @@
+import type { EnvironmentColor } from '../lib/environmentColors'
 import type { GraphqlRequest } from '../../../shared/graphql'
 import type { HeaderValues, QueryParams } from '../../../shared/http-fields'
 import type { ExtractRule } from '../../../shared/extract'
@@ -105,6 +106,9 @@ export interface Environment {
   id: string
   name: string
   isActive: boolean
+  color: EnvironmentColor | null
+  /** Ask before sending requests that change something. */
+  isProtected: boolean
 }
 
 export interface EnvVar {
