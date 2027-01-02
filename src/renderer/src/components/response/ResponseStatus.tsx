@@ -3,6 +3,14 @@ import type { HttpResponse } from '@/types'
 import { cn } from '@/lib/utils'
 import { formatSize } from '@/lib/responseBody'
 
+/** Time of day, with the date added when the response is not from today. */
+function formatReceivedAt(at: number): string {
+  const date = new Date(at)
+  return date.toDateString() === new Date().toDateString()
+    ? date.toLocaleTimeString()
+    : date.toLocaleString([], { dateStyle: 'short', timeStyle: 'short' })
+}
+
 interface ResponseStatusProps {
   response: HttpResponse
 }
@@ -26,6 +34,16 @@ export function ResponseStatus({ response }: ResponseStatusProps) {
       </span>
       <span className="text-xs text-th-text-subtle">{response.duration} ms</span>
       <span className="text-xs text-th-text-subtle">{formatSize(response.size)}</span>
+      {response.receivedAt !== undefined && (
+        <time
+          data-testid="response-time"
+          dateTime={new Date(response.receivedAt).toISOString()}
+          title={`Received ${new Date(response.receivedAt).toLocaleString()}`}
+          className="text-xs text-th-text-subtle"
+        >
+          {formatReceivedAt(response.receivedAt)}
+        </time>
+      )}
     </div>
   )
 }

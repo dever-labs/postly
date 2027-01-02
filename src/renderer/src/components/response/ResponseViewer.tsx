@@ -1,5 +1,5 @@
 import { SendHorizonal } from 'lucide-react'
-import React, { Suspense, lazy, useEffect, useState } from 'react'
+import React, { Suspense, lazy } from 'react'
 import { ResponseStatus } from '@/components/response/ResponseStatus'
 import { ResponseActions } from '@/components/response/ResponseActions'
 import { ResponseNotice } from '@/components/response/ResponseNotice'
@@ -21,9 +21,9 @@ export function ResponseViewer() {
   const isLoading = useRequestsStore((state) => state.isLoading)
   const stream = useRequestsStore((state) => state.stream)
   const resumeStream = useRequestsStore((state) => state.resumeStream)
-  const streaming = !!stream
-  const [tab, setTab] = useState(streaming ? 'stream' : 'pretty')
-  useEffect(() => { setTab(streaming ? 'stream' : 'pretty') }, [streaming])
+  const selectedTab = useRequestsStore((state) => state.responseTab)
+  const setTab = useRequestsStore((state) => state.setResponseTab)
+  const tab = selectedTab === 'stream' && !stream ? 'pretty' : selectedTab
 
   if (isLoading && !stream) {
     return (

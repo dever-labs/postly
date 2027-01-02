@@ -24,6 +24,7 @@ vi.mock('@/components/editor/EnvInput', () => ({
   },
 }))
 
+import { flushPendingEdits } from '@/lib/pendingEdits'
 import { UrlBar } from '../UrlBar'
 
 afterEach(() => {
@@ -125,6 +126,18 @@ describe('UrlBar', () => {
     expect(onSend).toHaveBeenCalledOnce()
 
     // Debounce timer was cleared — onChange should not fire again
+    act(() => { vi.advanceTimersByTime(200) })
+    expect(onChange).toHaveBeenCalledTimes(1)
+  })
+
+  it('hands over the typed value at once when the store asks for pending edits', () => {
+    vi.useFakeTimers()
+    const onChange = vi.fn()
+    render(<UrlBar value="" onChange={onChange} />)
+    fireEvent.change(screen.getByTestId('url-input'), { target: { value: 'https://typed.test' } })
+    flushPendingEdits()
+    expect(onChange).toHaveBeenCalledExactlyOnceWith('https://typed.test')
+    flushPendingEdits()
     act(() => { vi.advanceTimersByTime(200) })
     expect(onChange).toHaveBeenCalledTimes(1)
   })
