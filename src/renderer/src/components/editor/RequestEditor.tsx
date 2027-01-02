@@ -6,6 +6,7 @@ import { EnvironmentSelector } from '@/components/environments/EnvironmentSelect
 import { MethodSelector } from '@/components/editor/MethodSelector'
 import { UrlBar } from '@/components/editor/UrlBar'
 import { CurlCopyMenu } from '@/components/editor/CurlCopyMenu'
+import { NoRequest } from '@/components/editor/NoRequest'
 import { importCurlIntoActive } from '@/lib/curlActions'
 import { looksLikeCurl } from '@/lib/curl'
 import { SendButton } from '@/components/editor/SendButton'
@@ -145,16 +146,7 @@ export function RequestEditor({ response }: { response?: React.ReactNode }) {
   const onSslChange = useCallback((v: SslVerification) => updateField('sslVerification', v), [updateField])
   const onNetworkChange = useCallback((v: NetworkSettings | undefined) => updateField('networkSettings', v), [updateField])
 
-  if (!editingRequest) {
-    return (
-      <div className="flex h-full flex-col bg-th-bg">
-        <div className="drag-region shrink-0 px-4 pt-8 pb-4" />
-        <div className="flex flex-1 items-center justify-center text-sm text-th-text-faint">
-          Select or create a request
-        </div>
-      </div>
-    )
-  }
+  if (!editingRequest) return <NoRequest />
 
   const protocol = (editingRequest.protocol ?? 'http') as ProtocolType
   const pc = editingRequest.protocolConfig ?? {}

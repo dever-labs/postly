@@ -188,7 +188,7 @@ export function GroupSection({ source, integration, folders, requests, searchQue
                 <span className="hidden group-hover/header:inline">Reconnect</span>
               </button>
             )}
-            <button onClick={() => { if (!isSourceOpen) toggleSourceCollapsed(source); setAddingCollection(true) }} className="rounded-sm p-0.5 text-th-text-faint opacity-0 hover:text-th-text-muted focus:outline-hidden group-focus-within/header:opacity-100 group-hover/header:opacity-100" title="Add collection" aria-label={`Add collection to ${sourceName}`}>
+            <button onClick={() => { if (!isSourceOpen) toggleSourceCollapsed(source); setAddingCollection(true) }} className="rounded-sm p-0.5 text-th-text-faint hover:text-th-text-muted focus:outline-hidden" title="Add collection" aria-label={`Add collection to ${sourceName}`}>
               <Plus className="h-3.5 w-3.5" />
             </button>
             <button onClick={() => selectItem('edit-integration', integration.id)} className="rounded-sm p-0.5 text-th-text-faint opacity-0 hover:text-th-text-muted focus:outline-hidden group-focus-within/header:opacity-100 group-hover/header:opacity-100" title="Edit integration" aria-label={`Edit ${sourceName}`}>
@@ -197,7 +197,7 @@ export function GroupSection({ source, integration, folders, requests, searchQue
           </div>
         ) : (
           <div className="flex items-center gap-0.5">
-            <button onClick={() => { if (!isSourceOpen) toggleSourceCollapsed(source); setAddingCollection(true) }} className="rounded-sm p-0.5 text-th-text-faint opacity-0 hover:text-th-text-muted focus:outline-hidden group-focus-within/header:opacity-100 group-hover/header:opacity-100" title="Add collection" aria-label={`Add collection to ${sourceName}`}>
+            <button onClick={() => { if (!isSourceOpen) toggleSourceCollapsed(source); setAddingCollection(true) }} className="rounded-sm p-0.5 text-th-text-faint hover:text-th-text-muted focus:outline-hidden" title="Add collection" aria-label={`Add collection to ${sourceName}`}>
               <Plus className="h-3.5 w-3.5" />
             </button>
             <button onClick={() => toggleSourceHidden(source)} className="rounded-sm p-0.5 text-th-text-faint hover:text-th-text-muted focus:outline-hidden" title={isSourceHidden ? 'Show source' : 'Hide source'} aria-label={isSourceHidden ? `Show ${sourceName}` : `Hide ${sourceName}`} aria-pressed={isSourceHidden}>
