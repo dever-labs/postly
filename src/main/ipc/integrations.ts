@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
 import crypto from 'crypto'
-import { queryAll, queryOne, run } from '../database'
+import { queryAll, queryOne, run, runTransaction } from '../database'
 import { startGitHubOAuth, startGitLabOAuth, requestGitHubDeviceCode, pollGitHubDeviceToken, requestGitLabDeviceCode, pollGitLabDeviceToken } from '../services/scm-oauth'
 import { testConnectivity } from '../services/git-local'
 import { authenticateWithBackstage, authenticateWithBackstageGuest, syncCatalog } from '../services/backstage'
@@ -68,7 +68,12 @@ export function registerIntegrationHandlers(): void {
     try {
       const row = queryOne<Record<string, unknown>>('SELECT type, client_id FROM integrations WHERE id = ?', [args.id])
       if (row?.type === 'backstage' && row.client_id === 'oauth') await signOutBackstageOAuth(args.id)
-      run('DELETE FROM integrations WHERE id = ?', [args.id])
+      const collections = 'SELECT id FROM folders WHERE integration_id = ?'
+      runTransaction([
+        { sql: `DELETE FROM variables WHERE scope = 'collection' AND owner_id IN (${collections})`, params: [args.id] },
+        { sql: 'DELETE FROM folders WHERE integration_id = ?', params: [args.id] },
+        { sql: 'DELETE FROM integrations WHERE id = ?', params: [args.id] },
+      ])
       return { data: true }
     } catch (err) { return { error: String(err) } }
   })

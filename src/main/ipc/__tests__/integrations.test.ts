@@ -15,6 +15,7 @@ vi.mock('../../database', () => ({
   queryAll: vi.fn(),
   queryOne: vi.fn(),
   run: vi.fn(),
+  runTransaction: vi.fn(),
 }))
 
 vi.mock('../../services/scm-oauth', () => ({}))
