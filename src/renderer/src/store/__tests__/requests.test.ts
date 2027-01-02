@@ -31,11 +31,11 @@ vi.mock('../collections', () => ({
   },
 }))
 
-import { useRequestsStore } from '../requests'
+import { clearKeptResponses, useRequestsStore } from '../requests'
 import type { Request } from '@/types'
 
-function emitStream(message: unknown): void {
-  for (const listener of [...streamListeners]) listener(message)
+function emitStream(message: object, requestId = 'req-1'): void {
+  for (const listener of [...streamListeners]) listener({ requestId, ...message })
 }
 
 function makeRequest(overrides: Partial<Request> = {}): Request {
@@ -65,6 +65,7 @@ function makeResponse() {
 }
 
 beforeEach(() => {
+  clearKeptResponses()
   vi.clearAllMocks()
   vi.useRealTimers()
   streamListeners = []
@@ -75,7 +76,7 @@ beforeEach(() => {
   mockRequestsGet.mockResolvedValue({ data: null })
   mockRequestsUpdate.mockResolvedValue({ error: null })
   useRequestsStore.setState({
-    activeRequestId: null,
+    activeRequestId: 'req-1',
     editingRequest: null,
     savedRequest: null,
     response: null,
@@ -212,24 +213,122 @@ describe('useRequestsStore — sendRequest', () => {
   })
 })
 
-describe('useRequestsStore — cancelRequest', () => {
-  it('passes the in-flight request id to window.api.http.cancel', async () => {
-    let resolveExecute!: (v: unknown) => void
-    mockHttpExecute.mockReturnValue(new Promise((resolve) => { resolveExecute = resolve }))
-    useRequestsStore.setState({ editingRequest: makeRequest({ id: 'req-in-flight' }) })
+describe('useRequestsStore — switching requests', () => {
+  const a = makeRequest({ id: 'a' })
+  const b = makeRequest({ id: 'b' })
+  const state = () => useRequestsStore.getState()
+  const body = (text: string) => ({ data: { ...makeResponse(), body: text } })
 
-    const sendPromise = useRequestsStore.getState().sendRequest()
-    useRequestsStore.setState({ editingRequest: makeRequest({ id: 'req-other' }) })
-    useRequestsStore.getState().cancelRequest()
+  /** Every send stays open until its request id is finished here. */
+  function holdSends() {
+    const finish: Record<string, (v: unknown) => void> = {}
+    mockHttpExecute.mockImplementation((req: { requestId: string }) => new Promise((resolve) => { finish[req.requestId] = resolve }))
+    return finish
+  }
 
-    expect(mockHttpCancel).toHaveBeenCalledWith({ requestId: 'req-in-flight' })
-    resolveExecute({ data: makeResponse() })
-    await sendPromise
+  it('keeps a late response with the request that was sent', async () => {
+    const finish = holdSends()
+    state().setActiveRequest(a)
+    const sending = state().sendRequest()
+
+    state().setActiveRequest(b)
+    expect(state().isLoading).toBe(false)
+    finish.a(body('from a'))
+    await sending
+    expect(state().response).toBeNull()
+
+    state().setActiveRequest(a)
+    expect(state().response?.body).toBe('from a')
+    expect(state().response?.receivedAt).toBeTypeOf('number')
   })
 
-  it('falls back to a plain cancel when no request is selected', () => {
+  it('shows the spinner again when returning to a request that is still running', () => {
+    holdSends()
+    state().setActiveRequest(a)
+    void state().sendRequest()
+    state().setActiveRequest(b)
+    state().setActiveRequest(a)
+    expect(state().isLoading).toBe(true)
+  })
+
+  it('runs two requests at once and cancels only the open one', async () => {
+    const finish = holdSends()
+    state().setActiveRequest(a)
+    const first = state().sendRequest()
+    state().setActiveRequest(b)
+    const second = state().sendRequest()
+    expect(mockHttpExecute).toHaveBeenCalledTimes(2)
+
+    state().cancelRequest()
+    expect(mockHttpCancel).toHaveBeenCalledTimes(1)
+    expect(mockHttpCancel).toHaveBeenCalledWith({ requestId: 'b' })
+
+    finish.b(body('from b'))
+    finish.a(body('from a'))
+    await Promise.all([first, second])
+    expect(state().response?.body).toBe('from b')
+  })
+
+  it('collects stream events for a request in the background without mixing streams', async () => {
+    const finish = holdSends()
+    const start = { type: 'start', kind: 'sse', status: 200, statusText: 'OK', headers: {} }
+    state().setActiveRequest(a)
+    const first = state().sendRequest()
+    state().setActiveRequest(b)
+    const second = state().sendRequest()
+    for (const id of ['a', 'b']) {
+      emitStream(start, id)
+      emitStream({ type: 'events', events: [{ index: 1, data: `event for ${id}`, at: 0 }] }, id)
+    }
+    expect(state().stream?.events.map((e) => e.data)).toEqual(['event for b'])
+    state().setActiveRequest(a)
+    expect(state().stream?.events.map((e) => e.data)).toEqual(['event for a'])
+    expect(state().responseTab).toBe('stream')
+    finish.a(body(''))
+    finish.b(body(''))
+    await Promise.all([first, second])
+  })
+
+  it('remembers the selected tab of each request', async () => {
+    mockHttpExecute.mockResolvedValue(body('x'))
+    state().setActiveRequest(a)
+    await state().sendRequest()
+    state().setResponseTab('console')
+    state().setActiveRequest(b)
+    await state().sendRequest()
+    state().setResponseTab('raw')
+    state().setActiveRequest(a)
+    expect(state().responseTab).toBe('console')
+  })
+
+  it('drops the oldest responses when many are kept', async () => {
+    mockHttpExecute.mockResolvedValue(body('x'))
+    for (let i = 0; i <= 50; i++) {
+      state().setActiveRequest(makeRequest({ id: `r${i}` }))
+      await state().sendRequest()
+    }
+    state().setActiveRequest(makeRequest({ id: 'r0' }))
+    expect(state().response).toBeNull()
+    state().setActiveRequest(makeRequest({ id: 'r1' }))
+    expect(state().response).not.toBeNull()
+  })
+
+  it('drops older responses when they use too much memory', async () => {
+    mockHttpExecute.mockResolvedValue(body('x'.repeat(30 * 1024 * 1024)))
+    for (const request of [a, b]) {
+      state().setActiveRequest(request)
+      await state().sendRequest()
+    }
+    expect(state().response).not.toBeNull()
+    state().setActiveRequest(a)
+    expect(state().response).toBeNull()
+  })
+})
+
+describe('useRequestsStore — cancelRequest', () => {
+  it('does nothing when the open request is not running', () => {
     useRequestsStore.getState().cancelRequest()
-    expect(mockHttpCancel).toHaveBeenCalledWith(undefined)
+    expect(mockHttpCancel).not.toHaveBeenCalled()
   })
 })
 

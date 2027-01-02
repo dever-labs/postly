@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { EnvInput } from '@/components/editor/EnvInput'
+import { addPendingEdit } from '@/lib/pendingEdits'
 
 interface UrlBarProps {
   value: string
@@ -32,6 +33,7 @@ export const UrlBar = React.memo(function UrlBar({ value, onChange, onSend, isLo
   }, [value])
 
   const handleChange = useCallback((url: string) => {
+    localUrlRef.current = url
     setLocalUrl(url)
     if (flushTimer.current) clearTimeout(flushTimer.current)
     flushTimer.current = setTimeout(() => {
@@ -40,15 +42,22 @@ export const UrlBar = React.memo(function UrlBar({ value, onChange, onSend, isLo
     }, 100)
   }, [])
 
+  // Stores a buffered URL at once; the store asks for this before it sends, saves or switches request
+  const flush = useCallback(() => {
+    if (!flushTimer.current) return
+    clearTimeout(flushTimer.current)
+    flushTimer.current = null
+    onChangeRef.current(localUrlRef.current)
+  }, [])
+  useEffect(() => {
+    const remove = addPendingEdit(flush)
+    return () => { flush(); remove() }
+  }, [flush])
+
   const handleSend = useCallback(() => {
-    // Flush any buffered URL to the store before sending
-    if (flushTimer.current) {
-      clearTimeout(flushTimer.current)
-      flushTimer.current = null
-      onChangeRef.current(localUrlRef.current)
-    }
+    flush()
     onSend?.()
-  }, [onSend])
+  }, [flush, onSend])
 
   return (
     <EnvInput

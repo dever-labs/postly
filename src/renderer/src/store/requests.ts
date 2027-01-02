@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import type { HistoryEntryDetail, HttpRequest, HttpResponse, Request, KeyValuePair } from '../types'
 import { kvpToRecord, serializeRequest } from '@/lib/normalizers'
+import { flushPendingEdits } from '@/lib/pendingEdits'
 import { normalizeNetworkSettings } from '@/lib/networkSettings'
 import { useCollectionsStore } from './collections'
 import { useEnvironmentsStore } from './environments'
@@ -18,13 +19,53 @@ export interface StreamState {
 }
 
 type StreamMessage =
-  | { type: 'start'; kind: StreamKind; status: number; statusText: string; headers: Record<string, string> }
-  | { type: 'events'; events: StreamEvent[] }
+  & { requestId?: string }
+  & ({ type: 'start'; kind: StreamKind; status: number; statusText: string; headers: Record<string, string> }
+    | { type: 'events'; events: StreamEvent[] })
 
 let pendingResume: { lastEventId: string; previous: StreamState } | null = null
-let streamGenerationCounter = 0
-let activeStreamGeneration: number | null = null
-let activeHttpRequestId: string | null = null
+
+/** What the response pane shows for one request. */
+interface ResponseState {
+  response: HttpResponse | null
+  isLoading: boolean
+  stream: StreamState | null
+  responseTab: string
+}
+
+// The last response of each request, kept until the app closes. The store mirrors the entry of the open request.
+const responses = new Map<string, ResponseState>()
+/** The latest send of each request, so a listener of an earlier one cannot add to it. */
+const latestSend = new Map<string, symbol>()
+const MAX_KEPT_RESPONSES = 50
+const MAX_KEPT_CHARS = 50 * 1024 * 1024
+let lastTab = 'pretty'
+
+const emptyResponse = (): ResponseState => ({ response: null, isLoading: false, stream: null, responseTab: lastTab })
+
+const sizeOf = (r: ResponseState): number =>
+  (r.response?.body.length ?? 0) + (r.stream?.events.reduce((n, e) => n + e.data.length, 0) ?? 0)
+
+/** Drops the oldest responses above the limits. The open request and requests still loading are always kept. */
+function trimResponses(activeId: string | null): void {
+  let count = responses.size
+  let total = 0
+  for (const r of responses.values()) total += sizeOf(r)
+  for (const [id, r] of responses) {
+    if (count <= MAX_KEPT_RESPONSES && total <= MAX_KEPT_CHARS) return
+    if (id === activeId || r.isLoading) continue
+    responses.delete(id)
+    latestSend.delete(id)
+    count--
+    total -= sizeOf(r)
+  }
+}
+
+export function clearKeptResponses(): void {
+  responses.clear()
+  latestSend.clear()
+  lastTab = 'pretty'
+}
 
 const endStream = (stream: StreamState | null): StreamState | null => (stream ? { ...stream, active: false } : null)
 
@@ -55,6 +96,9 @@ interface RequestsState {
   isLoading: boolean
   /** Live Server-Sent Events / NDJSON data for the current response, if it is a stream. */
   stream: StreamState | null
+  /** Selected tab in the response pane. */
+  responseTab: string
+  setResponseTab: (tab: string) => void
   /** Re-sends the request with Last-Event-ID so the server can continue after the last received event. */
   resumeStream: () => void
   setActiveRequest: (request: Request) => void
@@ -153,22 +197,40 @@ function isEqualToSaved(a: Request, b: Request): boolean {
   }
   return true
 }
-export const useRequestsStore = create<RequestsState>((set, get) => ({
+export const useRequestsStore = create<RequestsState>((set, get) => {
+  /** Updates the response state of one request, and what is on screen only if that request is open. */
+  const updateResponse = (requestId: string, patch: Partial<ResponseState>): void => {
+    const next = { ...(responses.get(requestId) ?? emptyResponse()), ...patch }
+    responses.delete(requestId)
+    responses.set(requestId, next)
+    if (get().activeRequestId === requestId) set(patch)
+  }
+
+  return {
   activeRequestId: null,
   editingRequest: null,
   savedRequest: null,
   response: null,
   isLoading: false,
   stream: null,
+  responseTab: 'pretty',
+
+  setResponseTab: (tab: string) => {
+    if (tab !== 'stream') lastTab = tab
+    const { activeRequestId } = get()
+    if (activeRequestId && responses.has(activeRequestId)) updateResponse(activeRequestId, { responseTab: tab })
+    else set({ responseTab: tab })
+  },
 
   setActiveRequest: (request: Request) => {
+    flushPendingEdits()
     // Flush any pending draft save for the outgoing request before switching
     flushPendingDraftSave()
     clearUndo()
     const saved: Request = JSON.parse(JSON.stringify(request)) as Request
     const base: Request = JSON.parse(JSON.stringify(request)) as Request
     // Set state immediately so the UI responds without waiting for IPC
-    set({ activeRequestId: request.id, editingRequest: base, savedRequest: saved, response: null, stream: null })
+    set({ activeRequestId: request.id, editingRequest: base, savedRequest: saved, ...(responses.get(request.id) ?? emptyResponse()) })
     // Load any persisted draft in the background; discard result if user already moved on
     void window.api.drafts.request.get({ requestId: request.id })
       .then((result) => {
@@ -198,6 +260,7 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
   },
 
   openHistoryEntry: (entry: HistoryEntryDetail) => {
+    flushPendingEdits()
     flushPendingDraftSave()
     clearUndo()
     const r = entry.request
@@ -226,21 +289,25 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
       body: entry.bodyTruncated ? `${entry.responseBody}\n\n… response truncated in history` : entry.responseBody,
       duration: entry.duration,
       size: entry.size,
+      receivedAt: entry.createdAt,
     }
+    // Sent again from history and still running: keep showing that instead of the stored response
+    const kept = responses.get(request.id)
+    const shown: ResponseState = kept?.isLoading ? kept : { response, isLoading: false, stream: null, responseTab: lastTab }
+    responses.set(request.id, shown)
+    trimResponses(request.id)
     set({
       activeRequestId: request.id,
       editingRequest: request,
       savedRequest: JSON.parse(JSON.stringify(request)) as Request,
-      response,
-      isLoading: false,
-      stream: null,
+      ...shown,
     })
   },
 
   clearActiveRequest: () => {
     flushPendingDraftSave()
     clearUndo()
-    set({ activeRequestId: null, editingRequest: null, savedRequest: null, response: null, stream: null })
+    set({ activeRequestId: null, editingRequest: null, savedRequest: null, ...emptyResponse() })
   },
 
   updateField: (field: keyof Request, value: unknown) => {
@@ -289,6 +356,7 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
   },
 
   undoRequest: () => {
+    flushPendingEdits()
     if (isScratchId(get().activeRequestId)) return
     const { savedRequest } = get()
     const previous = undoStack.pop()
@@ -314,16 +382,21 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
   },
 
   sendRequest: async () => {
+    flushPendingEdits()
     const { editingRequest, isLoading } = get()
     if (!editingRequest || isLoading) return
 
     const resume = pendingResume
     const requestId = editingRequest.id
-    const streamGeneration = ++streamGenerationCounter
-    activeStreamGeneration = streamGeneration
-    activeHttpRequestId = requestId
+    const send = Symbol(requestId)
+    latestSend.set(requestId, send)
     pendingResume = null
-    set({ isLoading: true, response: null, stream: null })
+    updateResponse(requestId, { isLoading: true, response: null, stream: null, responseTab: get().responseTab })
+    const currentStream = () => responses.get(requestId)?.stream ?? null
+    const finish = (response: HttpResponse) => {
+      updateResponse(requestId, { response: { ...response, receivedAt: Date.now() }, isLoading: false, stream: endStream(currentStream()) })
+      trimResponses(get().activeRequestId)
+    }
 
     const pc = editingRequest.protocolConfig ?? {}
     let bodyContent = editingRequest.bodyContent
@@ -359,19 +432,18 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
     if (extractRules.length > 0) httpRequest.extractRules = extractRules
 
     const offStream = window.api.http.onStream((raw) => {
-      if (activeStreamGeneration !== streamGeneration) return
-      if (get().editingRequest?.id !== requestId) return
-
       const message = raw as StreamMessage
+      if (message.requestId !== requestId || latestSend.get(requestId) !== send) return
       if (message.type === 'start') {
         const base: StreamState = resume ? { ...resume.previous, kind: message.kind, active: true } : { kind: message.kind, events: [], dropped: 0, active: true }
-        set({
+        updateResponse(requestId, {
           stream: base,
+          responseTab: 'stream',
           response: { status: message.status, statusText: message.statusText, headers: message.headers, body: '', duration: 0, size: 0 },
         })
       } else {
-        const current = get().stream
-        if (current) set({ stream: appendEvents(current, message.events) })
+        const current = currentStream()
+        if (current) updateResponse(requestId, { stream: appendEvents(current, message.events) })
       }
     })
 
@@ -387,11 +459,10 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
           size: 0,
           logs,
         }
-        set({ response: errorResponse, isLoading: false, stream: endStream(get().stream) })
+        finish(errorResponse)
         return
       }
-      const finished = get().stream
-      set({ response: data as HttpResponse, isLoading: false, stream: endStream(finished) })
+      finish(data as HttpResponse)
       if (data?.extracted?.length) void refreshExtractedVariables(data.extracted)
     } catch (err) {
       const errorResponse: HttpResponse = {
@@ -402,14 +473,11 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
         duration: 0,
         size: 0,
       }
-      set({ response: errorResponse, isLoading: false, stream: endStream(get().stream) })
+      finish(errorResponse)
     } finally {
       void useHistoryStore.getState().load()
-      if (activeHttpRequestId === requestId) activeHttpRequestId = null
-      setTimeout(() => {
-        if (activeStreamGeneration === streamGeneration) activeStreamGeneration = null
-        offStream()
-      }, 0)
+      // Lets events that were queued together with the result arrive first
+      setTimeout(offStream, 0)
     }
   },
 
@@ -422,10 +490,12 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
     void get().sendRequest()
   },
   cancelRequest: () => {
-    void window.api.http.cancel(activeHttpRequestId ? { requestId: activeHttpRequestId } : undefined)
+    const { activeRequestId, isLoading } = get()
+    if (activeRequestId && isLoading) void window.api.http.cancel({ requestId: activeRequestId })
   },
 
   saveRequest: async () => {
+    flushPendingEdits()
     const { editingRequest } = get()
     if (!editingRequest || isScratchId(editingRequest.id)) return
 
@@ -458,6 +528,7 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
   },
 
   discardDraft: async () => {
+    flushPendingEdits()
     const { editingRequest } = get()
     if (!editingRequest || isScratchId(editingRequest.id)) return
 
@@ -510,4 +581,5 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
       if (req) useCollectionsStore.getState().syncRequest({ ...req, isDirty: false })
     }
   },
-}))
+  }
+})
