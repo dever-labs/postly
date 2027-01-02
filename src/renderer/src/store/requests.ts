@@ -159,7 +159,8 @@ function scheduleDraftSave(request: Request): void {
   }, 500)
 }
 
-function flushPendingDraftSave(): void {
+/** Stores unsaved edits now instead of after the usual delay. */
+export function flushPendingDraftSave(): void {
   if (draftSaveTimer) { clearTimeout(draftSaveTimer); draftSaveTimer = null }
   if (pendingDraftRequest) { upsertDraftNow(pendingDraftRequest); pendingDraftRequest = null }
 }

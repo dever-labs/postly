@@ -6,6 +6,7 @@ import type { CollectionSource, Folder, Integration, Request } from '@/types'
 import { Badge } from '@/components/ui/Badge'
 import { useCollectionsStore } from '@/store/collections'
 import { useIntegrationsStore } from '@/store/integrations'
+import { deleteFolderWithConfirm, deleteRequestWithUndo } from '@/lib/deleteActions'
 import { useUIStore } from '@/store/ui'
 import { useTreeItem } from '@/components/ui/Tree'
 import { cn } from '@/lib/utils'
@@ -123,7 +124,7 @@ export function GroupSection({ source, integration, folders, requests, searchQue
           collectionId: collection.id,
           title: 'Created endpoint',
           subtitle: collection.name,
-          onCancel: () => useCollectionsStore.getState().deleteRequest(requestId),
+          onCancel: async () => { await useCollectionsStore.getState().deleteRequest(requestId) },
         })
       }
     })
@@ -140,7 +141,7 @@ export function GroupSection({ source, integration, folders, requests, searchQue
       return
     }
 
-    void deleteGroup(folder.id).then(() => {
+    deleteFolderWithConfirm(folder, () => {
       if (collection && isGitBackedSource(collection.source)) {
         openGitAction({ type: 'push', collectionId: collection.id, title: `Deleted folder '${folder.name}'`, subtitle: collection.name })
       }
@@ -149,11 +150,10 @@ export function GroupSection({ source, integration, folders, requests, searchQue
 
   const handleDeleteRequest = (folder: Folder, requestId: string) => {
     const collection = getRootCollection(folder.id, folders)
-    void useCollectionsStore.getState().deleteRequest(requestId).then(() => {
-      if (collection && isGitBackedSource(collection.source)) {
-        openGitAction({ type: 'push', collectionId: collection.id, title: 'Deleted endpoint', subtitle: collection.name })
-      }
-    })
+    const isGit = collection && isGitBackedSource(collection.source)
+    void deleteRequestWithUndo(requestId, isGit
+      ? (undo) => openGitAction({ type: 'push', collectionId: collection.id, title: 'Deleted endpoint', subtitle: collection.name, onCancel: undo })
+      : undefined)
   }
 
   return (

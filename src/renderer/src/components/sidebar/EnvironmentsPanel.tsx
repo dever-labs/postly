@@ -2,6 +2,7 @@ import { Check, Plus, Trash2, X } from 'lucide-react'
 import React, { useRef, useState } from 'react'
 import { useEnvironmentsStore } from '@/store/environments'
 import { useUIStore } from '@/store/ui'
+import { deleteEnvironmentWithConfirm } from '@/lib/deleteActions'
 import { cn } from '@/lib/utils'
 
 function InlineInput({ onConfirm, onCancel }: { onConfirm: (v: string) => void; onCancel: () => void }) {
@@ -32,7 +33,7 @@ function InlineInput({ onConfirm, onCancel }: { onConfirm: (v: string) => void; 
 }
 
 export function EnvironmentsPanel() {
-  const { environments, activeEnv, createEnvironment, deleteEnvironment, setActive } = useEnvironmentsStore()
+  const { environments, activeEnv, vars, createEnvironment, setActive } = useEnvironmentsStore()
   const { selectedEnvId, setSelectedEnvId } = useUIStore()
   const [creating, setCreating] = useState(false)
 
@@ -79,7 +80,7 @@ export function EnvironmentsPanel() {
               <span className="flex-1 truncate">{env.name}</span>
 
               <button
-                onClick={(e) => { e.stopPropagation(); if (isSelected) setSelectedEnvId(null); deleteEnvironment(env.id) }}
+                onClick={(e) => { e.stopPropagation(); deleteEnvironmentWithConfirm(env, vars.filter((v) => v.envId === env.id).length) }}
                 aria-label={`Delete ${env.name}`}
                 className="shrink-0 rounded-sm p-0.5 text-th-text-faint opacity-0 hover:text-rose-400 focus:outline-hidden group-hover/env:opacity-100"
               >

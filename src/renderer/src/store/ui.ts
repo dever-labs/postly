@@ -20,6 +20,16 @@ interface ToastItem {
   id: string
   message: string
   type: 'success' | 'error' | 'info'
+  action?: ToastAction
+}
+
+export interface ToastAction { label: string; onClick: () => void }
+
+export interface Confirmation {
+  title: string
+  message: string
+  confirmLabel: string
+  onConfirm: () => void | Promise<void>
 }
 
 export type GitPendingAction =
@@ -39,6 +49,7 @@ interface UIState {
   editorHeight: number
   pendingGitAction: GitPendingAction | null
   deletingCollectionId: string | null
+  confirmation: Confirmation | null
   toasts: ToastItem[]
   collapsedSources: Set<CollectionSource>
   dirtyEditors: Set<string>
@@ -56,7 +67,9 @@ interface UIState {
   closeGitAction: () => void
   openDeleteCollection: (collectionId: string) => void
   closeDeleteCollection: () => void
-  addToast: (message: string, type: 'success' | 'error' | 'info') => void
+  askToConfirm: (confirmation: Confirmation) => void
+  closeConfirmation: () => void
+  addToast: (message: string, type: 'success' | 'error' | 'info', action?: ToastAction) => void
   removeToast: (id: string) => void
   toggleSourceCollapsed: (source: CollectionSource) => void
   setEditorDirty: (id: string, dirty: boolean) => void
@@ -76,6 +89,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   editorHeight: 300,
   pendingGitAction: null,
   deletingCollectionId: null,
+  confirmation: null,
   toasts: [],
   collapsedSources: loadCollapsedSources(),
   dirtyEditors: new Set<string>(),
@@ -127,9 +141,12 @@ export const useUIStore = create<UIState>((set, get) => ({
   openDeleteCollection: (collectionId: string) => set({ deletingCollectionId: collectionId }),
   closeDeleteCollection: () => set({ deletingCollectionId: null }),
 
-  addToast: (message: string, type: 'success' | 'error' | 'info') => {
+  askToConfirm: (confirmation: Confirmation) => set({ confirmation }),
+  closeConfirmation: () => set({ confirmation: null }),
+
+  addToast: (message, type, action) => {
     const id = Math.random().toString(36).slice(2)
-    set((state) => ({ toasts: [...state.toasts, { id, message, type }] }))
+    set((state) => ({ toasts: [...state.toasts, { id, message, type, action }] }))
   },
 
   removeToast: (id: string) => {

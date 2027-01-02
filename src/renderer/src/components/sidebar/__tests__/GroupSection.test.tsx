@@ -31,7 +31,7 @@ describe('GroupSection', () => {
       requests: [],
       hiddenSources: new Set(),
       addRequestToFolder: vi.fn(async () => 'req-1'),
-      deleteRequest: vi.fn(async () => undefined),
+      deleteRequest: vi.fn(async () => true),
     })
   })
 
@@ -73,7 +73,7 @@ describe('GroupSection', () => {
   })
 
   it('keeps all created git-backed requests attached to one cancel action', async () => {
-    const deleteRequest = vi.fn(async () => undefined)
+    const deleteRequest = vi.fn(async () => true)
     const addRequestToFolder = vi.fn()
       .mockResolvedValueOnce('req-1')
       .mockResolvedValueOnce('req-2')

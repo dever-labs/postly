@@ -67,7 +67,7 @@ export function FolderTreeRow({
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: `fld:${folder.id}` })
   const style = { transform: CSS.Transform.toString(transform), transition, opacity: isDragging ? 0.4 : 1 }
   const toggleFolderCollapsed = useCollectionsStore((state) => state.toggleFolderCollapsed)
-  const { activeRequestId, setActiveRequest, clearActiveRequest } = useRequestsStore()
+  const { activeRequestId, setActiveRequest } = useRequestsStore()
   const { selectItem, clearSelectedItem, selectedItem } = useUIStore()
   const isDirty = useUIStore((state) => state.dirtyEditors.has(folder.id))
 
@@ -214,10 +214,7 @@ export function FolderTreeRow({
                       isActive={request.id === activeRequestId && !selectedItem}
                       insertLine={insertLineAboveId === request.id ? 'above' : insertLineBelowId === request.id ? 'below' : null}
                       onClick={() => { clearSelectedItem(); setActiveRequest(request) }}
-                      onDelete={() => {
-                        onDeleteRequest(folder, request.id)
-                        if (activeRequestId === request.id) clearActiveRequest()
-                      }}
+                      onDelete={() => onDeleteRequest(folder, request.id)}
                     />
                   </div>
                 ))}

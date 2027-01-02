@@ -14,6 +14,7 @@ vi.mock('../../database', () => ({
   queryAll: vi.fn(),
   queryOne: vi.fn(),
   run: vi.fn(),
+  runTransaction: vi.fn(),
 }))
 
 import { registerRequestHandlers } from '../requests'

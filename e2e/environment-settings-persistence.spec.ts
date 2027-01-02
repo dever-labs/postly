@@ -56,6 +56,12 @@ test.describe('Environment and settings persistence', () => {
     await expect(window.locator('input[value="https://env.example.test"]')).toBeVisible()
 
     await window.getByRole('button', { name: 'Delete', exact: true }).click()
+    const confirmation = window.getByRole('alertdialog')
+    await expect(confirmation).toContainText('1 variable')
+    await confirmation.getByRole('button', { name: 'Cancel' }).click()
+    await expect(window.getByText(renamedEnvironmentName, { exact: true })).toBeVisible()
+    await window.getByRole('button', { name: 'Delete', exact: true }).click()
+    await confirmation.getByRole('button', { name: 'Delete' }).click()
     await expect(window.getByText(renamedEnvironmentName, { exact: true })).toHaveCount(0)
   })
 
