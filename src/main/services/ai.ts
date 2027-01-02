@@ -21,7 +21,8 @@ export interface AiStreamRequest extends AiConnection {
   messages: AiChatMessage[]
 }
 
-const MAX_TOKENS = 8192
+// Thinking counts towards this too, so a low limit would cut answers off
+const MAX_TOKENS = 32_000
 const MAX_ERROR_BYTES = 64 * 1024
 const CONNECT_TIMEOUT_MS = 60_000
 const activeRequests = new Map<string, AbortController>()
@@ -82,8 +83,15 @@ const requestOptions = (connection: AiConnection) => ({
 
 type StreamEvent = Json & {
   type?: string
-  choices?: { delta?: { content?: string } }[]
-  delta?: { type?: string; text?: string }
+  choices?: { delta?: { content?: string; refusal?: string }; finish_reason?: string | null }[]
+  delta?: { type?: string; text?: string; stop_reason?: string | null }
+}
+
+/** Why an answer that arrived without an error is still not complete. */
+function describeEnd(reason: string | undefined, hasText: boolean): string | undefined {
+  if (reason === 'refusal' || reason === 'content_filter') return 'The provider declined to answer this.'
+  if (reason === 'max_tokens' || reason === 'length') return 'The answer was cut off because it became too long. Ask for less at a time.'
+  return hasText ? undefined : 'The provider sent an empty answer. Check the address and the model in Settings → AI.'
 }
 
 /** Streams an answer. `onDone` is called once, with a message for the user when it failed, and not at all after cancelling. */
@@ -107,6 +115,8 @@ export async function streamAiResponse(params: AiStreamRequest, onChunk: (text: 
   let timedOut = false
   const timer = setTimeout(() => { timedOut = true; done(`The provider did not answer within ${CONNECT_TIMEOUT_MS / 1000} seconds.`); controller.abort() }, CONNECT_TIMEOUT_MS)
 
+  let hasText = false
+  let endReason: string | undefined
   /** Handles one line of the stream; returns an error reported inside it. */
   const readLine = (line: string): string | undefined => {
     if (!line.startsWith('data:')) return
@@ -114,7 +124,10 @@ export async function streamAiResponse(params: AiStreamRequest, onChunk: (text: 
     if (!event) return
     if (event.error || event.type === 'error') return messageIn(event) ?? 'The provider stopped with an error.'
     const text = provider === 'openai' ? event.choices?.[0]?.delta?.content : event.delta?.type === 'text_delta' ? event.delta.text : undefined
-    if (text) onChunk(text)
+    const choice = event.choices?.[0]
+    // OpenAI ends a refusal with an ordinary "stop"
+    if (endReason !== 'refusal') endReason = (choice?.delta?.refusal ? 'refusal' : choice?.finish_reason ?? event.delta?.stop_reason) ?? endReason
+    if (text) { hasText = true; onChunk(text) }
     return undefined
   }
 
@@ -132,7 +145,7 @@ export async function streamAiResponse(params: AiStreamRequest, onChunk: (text: 
         if (error) { response.data.destroy(); done(error); return }
       }
     }
-    done(readLine(buffer.trim()))
+    done(readLine(buffer.trim()) ?? describeEnd(endReason, hasText))
   } catch (err) {
     if (!timedOut) done(describeError(err))
   } finally {

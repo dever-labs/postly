@@ -80,6 +80,30 @@ describe('streamAiResponse', () => {
     expect(await ask({ provider: 'anthropic' })).toMatchObject({ text: 'Half', ends: ['Overloaded'] })
   })
 
+  const claude = (stop_reason: string, text = '') => [...(text ? [{ type: 'content_block_delta', delta: { type: 'text_delta', text } }] : []), { type: 'message_delta', delta: { stop_reason } }]
+  const gpt = (finish_reason: string, text = '') => [...(text ? [delta(text)] : []), { choices: [{ delta: {}, finish_reason }] }]
+  it.each([
+    ['anthropic', claude('end_turn', 'Hi'), undefined],
+    ['anthropic', claude('refusal'), /declined/],
+    ['anthropic', claude('max_tokens', 'Half'), /cut off/],
+    ['openai', gpt('stop', 'Hi'), undefined],
+    ['openai', gpt('length', 'Half'), /cut off/],
+    ['openai', gpt('content_filter'), /declined/],
+    ['openai', [{ choices: [{ delta: { refusal: 'No' } }] }, ...gpt('stop')], /declined/],
+    ['openai', gpt('stop'), /empty answer/],
+  ] as const)('%s: says when an answer is refused, cut off or empty (%#)', async (provider, events, expected) => {
+    respond = (res) => res.end(sse(...events))
+    const { ends } = await ask({ provider })
+    expect(ends).toHaveLength(1)
+    if (expected) expect(ends[0]).toMatch(expected)
+    else expect(ends[0]).toBeUndefined()
+  })
+
+  it('does not take a web page for an answer', async () => {
+    respond = (res) => res.end('<html>login</html>')
+    expect((await ask()).ends[0]).toMatch(/empty answer.*address/)
+  })
+
   it('reports a broken and a refused connection', async () => {
     respond = (res) => { res.write(sse(delta('Half'))); setTimeout(() => res.destroy(), 20) }
     expect((await ask()).ends[0]).toMatch(/Could not reach the provider/)
