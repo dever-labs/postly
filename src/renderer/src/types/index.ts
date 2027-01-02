@@ -1,3 +1,5 @@
+import type { GraphqlRequest } from '../../../shared/graphql'
+import type { HeaderValues, QueryParams } from '../../../shared/http-fields'
 import type { ExtractRule } from '../../../shared/extract'
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'DELETE' | 'PATCH' | 'HEAD' | 'OPTIONS'
 export type ProtocolType = 'http' | 'graphql' | 'websocket' | 'grpc' | 'mqtt'
@@ -147,9 +149,11 @@ export interface HttpRequest {
   requestId?: string
   method: HttpMethod
   url: string
-  headers: Record<string, string>
-  params?: Record<string, string>
+  headers: HeaderValues
+  params?: QueryParams
   body?: string
+  /** Set for GraphQL requests; the main process builds the body from it once variables are resolved. */
+  graphql?: GraphqlRequest
   bodyType: BodyType
   authType: AuthType
   authConfig: Record<string, string>
@@ -248,8 +252,9 @@ export interface HistoryEntryDetail extends HistoryEntrySummary {
   request: {
     method: string
     url: string
-    headers?: Record<string, string>
-    params?: Record<string, string>
+    headers?: HeaderValues
+    /** Entries saved by older versions hold a record. */
+    params?: QueryParams | Record<string, string>
     body?: string
     bodyType?: BodyType
     authType?: AuthType

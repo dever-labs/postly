@@ -29,7 +29,7 @@ afterEach(cleanup)
 describe('MqttView', () => {
   it('connects with the request broker URL', async () => {
     render(
-      <MqttView
+      <MqttView folderId="f"
         brokerUrl="mqtt://broker.example:1883"
         clientId=""
         username=""
@@ -50,7 +50,7 @@ describe('MqttView', () => {
 
   it('blocks invalid broker URLs and explains the error', async () => {
     render(
-      <MqttView
+      <MqttView folderId="f"
         brokerUrl="broker.example"
         clientId=""
         username=""

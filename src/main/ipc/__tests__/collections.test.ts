@@ -55,7 +55,9 @@ describe('postly:folders:create', () => {
     expect(result.data).toEqual({ id: 'root-1' })
     const [sql, params] = mockRun.mock.calls[0] as [string, unknown[]]
     expect(sql).toContain('INSERT INTO folders')
-    expect(sql).toContain("'none'")
+    expect(params).toContain('none')
+    await handlers['postly:folders:create'](null, { name: 'Sub', parentId: 'root-1' })
+    expect((mockRun.mock.calls[1] as [string, unknown[]])[1]).toContain('inherit')
     expect(sql).toContain("'{}'")
     expect(sql).toContain("'inherit'")
     expect(sql).toContain('hidden, collapsed, sort_order')

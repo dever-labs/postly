@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import { Play, RefreshCw } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { toHeaderValues } from '../../../../shared/http-fields'
 import type { KeyValuePair } from '@/types'
 
 interface GrpcServiceMethod {
@@ -14,6 +15,8 @@ interface GrpcServiceInfo {
 }
 
 interface GrpcViewProps {
+  /** Folder of the request, for collection variables. */
+  folderId: string
   serverUrl: string
   protoContent: string
   serviceName: string
@@ -30,6 +33,7 @@ interface GrpcViewProps {
 }
 
 export function GrpcView({
+  folderId,
   serverUrl,
   protoContent,
   serviceName,
@@ -70,11 +74,9 @@ export function GrpcView({
     if (!serverUrl.trim() || !serviceName || !methodName) return
     setInvoking(true)
     setResponse(null)
-    const meta: Record<string, string> = {}
-    metadata.filter((m) => m.enabled && m.key).forEach((m) => { meta[m.key] = m.value })
     const result = await window.api.grpc.invoke({
       serverUrl, protoContent, serviceName, methodName,
-      metadata: meta, requestBody: requestBody || '{}', useTls,
+      metadata: toHeaderValues(metadata), requestBody: requestBody || '{}', useTls, folderId,
     })
     setInvoking(false)
     setResponse(result)

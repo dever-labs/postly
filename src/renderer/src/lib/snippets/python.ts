@@ -1,4 +1,4 @@
-import { buildSnippetModel, snippetNotes, type ExportableRequest, type GeneratedSnippet, type SnippetOptions } from './model'
+import { buildSnippetModel, combineHeaders, snippetNotes, type ExportableRequest, type GeneratedSnippet, type SnippetOptions } from './model'
 import { dq } from './util'
 
 export function generatePython(req: ExportableRequest, options: SnippetOptions): GeneratedSnippet | null {
@@ -12,7 +12,7 @@ export function generatePython(req: ExportableRequest, options: SnippetOptions):
     args.push(`auth=HTTPDigestAuth(${dq(scheme.username)}, ${dq(scheme.password)})`)
   }
 
-  if (m.headers.length > 0) args.push(`headers={\n${m.headers.map((h) => `        ${dq(h.key)}: ${dq(h.value)},`).join('\n')}\n    }`)
+  if (m.headers.length > 0) args.push(`headers={\n${combineHeaders(m.headers).map((h) => `        ${dq(h.key)}: ${dq(h.value)},`).join('\n')}\n    }`)
   if (m.basic) args.push(`auth=(${dq(m.basic.username)}, ${dq(m.basic.password)})`)
 
   switch (m.body.kind) {

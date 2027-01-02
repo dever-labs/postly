@@ -63,7 +63,7 @@ export function registerRequestHandlers(): void {
         const now = Date.now()
         run(
           `INSERT INTO requests (id, folder_id, name, method, url, params, headers, body_type, body_content, auth_type, auth_config, is_dirty, sort_order, created_at, updated_at)
-           VALUES (?, ?, ?, ?, '', '[]', '[]', 'none', '', 'none', '{}', 0, 0, ?, ?)`,
+           VALUES (?, ?, ?, ?, '', '[]', '[]', 'none', '', 'inherit', '{}', 0, 0, ?, ?)`,
           [id, args.folderId, args.name ?? 'New Request', args.method ?? 'GET', now, now]
         )
         return { data: queryOne('SELECT * FROM requests WHERE id = ?', [id]) }

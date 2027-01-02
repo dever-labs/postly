@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseJsonField, normalizeRequest, normalizeGroup, normalizeFolder, kvpToRecord, serializeRequest } from '../normalizers'
+import { parseJsonField, normalizeRequest, normalizeGroup, normalizeFolder, serializeRequest } from '../normalizers'
 
 describe('parseJsonField', () => {
   it('parses valid JSON string', () => {
@@ -185,45 +185,6 @@ describe('normalizeFolder', () => {
   it('parses authConfig JSON', () => {
     const folder = normalizeGroup({ ...base, auth_config: '{"token":"abc"}' })
     expect(folder.authConfig).toEqual({ token: 'abc' })
-  })
-})
-
-describe('kvpToRecord', () => {
-  it('converts enabled pairs to a record', () => {
-    const result = kvpToRecord([
-      { id: '1', key: 'Content-Type', value: 'application/json', enabled: true },
-      { id: '2', key: 'Authorization', value: 'Bearer x', enabled: true },
-    ])
-    expect(result).toEqual({ 'Content-Type': 'application/json', Authorization: 'Bearer x' })
-  })
-
-  it('excludes disabled pairs', () => {
-    const result = kvpToRecord([
-      { id: '1', key: 'X-Disabled', value: 'yes', enabled: false },
-      { id: '2', key: 'X-Active', value: 'yes', enabled: true },
-    ])
-    expect(result).not.toHaveProperty('X-Disabled')
-    expect(result).toHaveProperty('X-Active')
-  })
-
-  it('excludes pairs with empty or whitespace-only keys', () => {
-    const result = kvpToRecord([
-      { id: '1', key: '   ', value: 'x', enabled: true },
-      { id: '2', key: '', value: 'y', enabled: true },
-    ])
-    expect(Object.keys(result)).toHaveLength(0)
-  })
-
-  it('returns empty object for empty input', () => {
-    expect(kvpToRecord([])).toEqual({})
-  })
-
-  it('last value wins for duplicate keys', () => {
-    const result = kvpToRecord([
-      { id: '1', key: 'X-Foo', value: 'first', enabled: true },
-      { id: '2', key: 'X-Foo', value: 'second', enabled: true },
-    ])
-    expect(result['X-Foo']).toBe('second')
   })
 })
 

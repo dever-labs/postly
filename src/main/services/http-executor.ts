@@ -1,4 +1,6 @@
 import axios, { AxiosRequestConfig } from 'axios'
+import type { GraphqlRequest } from '../../shared/graphql'
+import type { HeaderValues, QueryParams } from '../../shared/http-fields'
 import type { ExtractRule } from '../../shared/extract'
 import https from 'https'
 import type { Readable } from 'stream'
@@ -24,10 +26,12 @@ export interface HttpRequest {
   requestId?: string
   method: string
   url: string
-  headers: Record<string, string>
+  headers: HeaderValues
   /** Enabled query parameters from the Params tab, appended to the URL */
-  params?: Record<string, string>
+  params?: QueryParams
   body?: string
+  /** GraphQL parts as entered; the IPC layer builds the sent body from them. */
+  graphql?: GraphqlRequest
   bodyType: string
   authType: string
   authConfig: Record<string, string>
@@ -67,7 +71,7 @@ export interface CookieJarHook {
   store(url: string, setCookie: string[]): ResponseCookie[]
 }
 
-const findHeader = (headers: Record<string, string>, name: string): string | undefined =>
+const findHeader = (headers: Record<string, unknown>, name: string): string | undefined =>
   Object.keys(headers).find((k) => k.toLowerCase() === name)
 
 const asList = (v: unknown): string[] => (Array.isArray(v) ? v.map(String) : typeof v === 'string' ? [v] : [])
@@ -77,8 +81,8 @@ function describeCookies(cookies: ResponseCookie[]): string {
 }
 
 /** Appends Params-tab entries to the URL, keeping any query string and fragment already present. */
-export function appendQueryParams(url: string, params?: Record<string, string>): string {
-  const entries = Object.entries(params ?? {}).filter(([key]) => key.trim() !== '')
+export function appendQueryParams(url: string, params: QueryParams = []): string {
+  const entries = params.filter(([key]) => key.trim() !== '')
   if (entries.length === 0) return url
   const hashAt = url.indexOf('#')
   const base = hashAt === -1 ? url : url.slice(0, hashAt)
@@ -191,7 +195,7 @@ async function runRequest(
   const log = (level: LogLevel, message: string, detail?: string) => onLog?.({ level, message, detail })
   const start = Date.now()
 
-  const headers: Record<string, string> = { ...req.headers }
+  const headers: HeaderValues = { ...req.headers }
 
   if (req.authType === 'bearer' && req.authConfig.token) {
     headers['Authorization'] = `Bearer ${req.authConfig.token}`
@@ -616,7 +620,7 @@ async function readBody(
 
 async function executeNtlmRequest(
   req: HttpRequest,
-  headers: Record<string, string>,
+  headers: HeaderValues,
   options: { sslVerification?: boolean; followRedirects?: boolean; timeout?: number; signal?: AbortSignal; onLog?: (entry: LogEntry) => void; tlsFor?: (url: string) => TlsSelection }
 ): Promise<HttpResponse> {
   const start = Date.now()

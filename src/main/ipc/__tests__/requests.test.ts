@@ -110,6 +110,7 @@ describe('postly:requests:create', () => {
 
     const [sql, params] = mockRun.mock.calls[0] as [string, unknown[]]
     expect(sql).toContain('INSERT INTO requests')
+    expect(sql).toContain("'inherit'")
     expect(params).toContain('f1')
   })
 

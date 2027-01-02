@@ -17,6 +17,8 @@ interface MqttMessage {
 }
 
 interface MqttViewProps {
+  /** Folder of the request, for collection variables. */
+  folderId: string
   brokerUrl: string
   clientId: string
   username: string
@@ -28,6 +30,7 @@ interface MqttViewProps {
 }
 
 export function MqttView({
+  folderId,
   brokerUrl,
   clientId,
   username,
@@ -91,6 +94,8 @@ export function MqttView({
   const hasBrokerUrl = trimmedBrokerUrl.length > 0
   const brokerUrlError = (() => {
     if (!hasBrokerUrl) return 'Enter a broker URL to connect.'
+    // Only the main process knows the final address
+    if (trimmedBrokerUrl.includes('{{')) return null
     try {
       const parsed = new URL(trimmedBrokerUrl)
       return ['mqtt:', 'mqtts:', 'ws:', 'wss:'].includes(parsed.protocol)
@@ -116,12 +121,13 @@ export function MqttView({
       password: password || undefined,
       keepAlive: keepAlive ? Number(keepAlive) : undefined,
       cleanSession: cleanSession !== 'false',
+      folderId,
     })
     if (err) { setConnecting(false); setError(String(err)) }
     else {
       // re-subscribe to saved topics
       for (const s of subs) {
-        await window.api.mqtt.subscribe({ connectionId: connectionId.current, topic: s.topic, qos: s.qos })
+        await window.api.mqtt.subscribe({ connectionId: connectionId.current, topic: s.topic, qos: s.qos, folderId })
       }
     }
   }
@@ -137,25 +143,26 @@ export function MqttView({
     saveSubs([...subs, newSub])
     setSubTopic('')
     if (connected) {
-      await window.api.mqtt.subscribe({ connectionId: connectionId.current, topic: newSub.topic, qos: newSub.qos })
+      await window.api.mqtt.subscribe({ connectionId: connectionId.current, topic: newSub.topic, qos: newSub.qos, folderId })
     }
   }
 
   const unsubscribe = async (topic: string) => {
     saveSubs(subs.filter((s) => s.topic !== topic))
     if (connected) {
-      await window.api.mqtt.unsubscribe({ connectionId: connectionId.current, topic })
+      await window.api.mqtt.unsubscribe({ connectionId: connectionId.current, topic, folderId })
     }
   }
 
   const publish = async () => {
     if (!pubTopic.trim()) return
+    const { data, error: err } = await window.api.mqtt.publish({
+      connectionId: connectionId.current, topic: pubTopic, payload: pubPayload, qos: pubQos, retain: pubRetain, folderId,
+    }) as { data?: { topic: string; payload: string }; error?: string }
+    if (!data) { setError(String(err)); return }
     setMessageLog((prev) => appendBoundedMessages(prev, [{
-      id: crypto.randomUUID(), topic: pubTopic, payload: pubPayload, timestamp: Date.now(), direction: 'out',
+      id: crypto.randomUUID(), ...data, timestamp: Date.now(), direction: 'out',
     }]))
-    await window.api.mqtt.publish({
-      connectionId: connectionId.current, topic: pubTopic, payload: pubPayload, qos: pubQos, retain: pubRetain,
-    })
   }
 
   const messages = messageLog.items

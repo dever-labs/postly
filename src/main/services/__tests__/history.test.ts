@@ -70,9 +70,9 @@ describe('body and params masking', () => {
 
   it('does not throw on malformed percent-escapes and masks key/sig params consistently', () => {
     expect(maskUrl('https://a.test/x?token=100%&page=2')).toBe('https://a.test/x?token=••••••••&page=2')
-    const id = recordHistory(req({ params: { key: 'AIza', sig: 's', page: '1' } }), res(), on) as string
+    const id = recordHistory(req({ params: [['key', 'AIza'], ['sig', 's'], ['page', '1']] }), res(), on) as string
     expect((getHistoryEntry(id) as NonNullable<ReturnType<typeof getHistoryEntry>>).request.params)
-      .toEqual({ key: '••••••••', sig: '••••••••', page: '1' })
+      .toEqual([['key', '••••••••'], ['sig', '••••••••'], ['page', '1']])
   })
 
   it('masks secret fields in urlencoded bodies', () => {
@@ -86,10 +86,11 @@ describe('body and params masking', () => {
 
   it('masks params, request body and response body when stored', () => {
     const id = recordHistory(
-      req({ params: { api_key: 'sk-live', page: '2' }, body: '{"password":"p"}', bodyType: 'json' }),
+      req({ headers: { 'X-Tag': ['a', 'b'], 'X-Api-Key': ['k1', '{{KEY}}'] }, params: [['api_key', 'sk-live'], ['page', '2'], ['page', '3']], body: '{"password":"p"}', bodyType: 'json' }),
       res({ body: '{"access_token":"abc"}' }), on) as string
     const e = getHistoryEntry(id) as NonNullable<ReturnType<typeof getHistoryEntry>>
-    expect(e.request.params).toEqual({ api_key: '••••••••', page: '2' })
+    expect(e.request.params).toEqual([['api_key', '••••••••'], ['page', '2'], ['page', '3']])
+    expect(e.request.headers).toEqual({ 'X-Tag': ['a', 'b'], 'X-Api-Key': ['••••••••', '{{KEY}}'] })
     expect(JSON.stringify(e.request)).not.toContain('"p"')
     expect(e.responseBody).not.toContain('abc')
   })

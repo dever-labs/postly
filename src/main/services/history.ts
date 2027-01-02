@@ -21,8 +21,9 @@ function maskValue(value: string): string {
   return value === '' || isOnlyVariableRefs(value) ? value : MASK
 }
 
-export function maskHeaders(headers: Record<string, string>): Record<string, string> {
-  return Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, SECRET_NAME.test(k) ? maskValue(String(v)) : v]))
+export function maskHeaders<T extends string | string[]>(headers: Record<string, T>): Record<string, T> {
+  const mask = (v: T) => (Array.isArray(v) ? v.map(maskValue) : maskValue(String(v))) as T
+  return Object.fromEntries(Object.entries(headers).map(([k, v]) => [k, SECRET_NAME.test(k) ? mask(v) : v]))
 }
 
 export function maskAuthConfig(config: Record<string, string>): Record<string, string> {
@@ -139,7 +140,7 @@ function truncateUtf8(text: string, maxBytes: number): { text: string; truncated
 }
 
 export function recordHistory(
-  req: HttpRequest & { params?: Record<string, string>; protocol?: string },
+  req: HttpRequest & { protocol?: string },
   response: Pick<HttpResponse, 'status' | 'statusText' | 'headers' | 'body' | 'duration' | 'size'>,
   settings: HistorySettings
 ): string | null {
@@ -150,7 +151,7 @@ export function recordHistory(
     method: req.method,
     url: maskUrl(req.url),
     headers: maskHeaders(req.headers ?? {}),
-    params: Object.fromEntries(Object.entries(req.params ?? {}).map(([k, v]) => [k, SECRET_PARAM.test(k) ? maskValue(String(v)) : v])),
+    params: (req.params ?? []).map(([k, v]) => [k, SECRET_PARAM.test(k) ? maskValue(String(v)) : v]),
     body: maskBodyText(req.body),
     bodyType: req.bodyType,
     authType: req.authType,

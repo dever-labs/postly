@@ -418,6 +418,33 @@ describe('scenario activation', () => {
 // ─── Query params ────────────────────────────────────────────────────────────
 
 describe('query params', () => {
+  it('sends repeated parameters and headers in the order they were entered', async () => {
+    const http = await import('node:http')
+    const seen: Array<{ url?: string; headers: string[] }> = []
+    const echo = http.createServer((r, res) => { seen.push({ url: r.url, headers: r.rawHeaders }); res.end('ok') })
+    await new Promise<void>((resolve) => echo.listen(0, '127.0.0.1', resolve))
+    const { port } = echo.address() as { port: number }
+    try {
+      const params: [string, string][] = [['id', '1'], ['sort', 'name'], ['id', '2']]
+      const schemes: Array<{ authType: string; authConfig: Record<string, string> }> = [
+        { authType: 'none', authConfig: {} },
+        { authType: 'awsv4', authConfig: { accessKey: 'AK', secretKey: 'SK', region: 'eu-west-1', service: 'execute-api' } },
+      ]
+      for (const auth of schemes) {
+        const res = await executeRequest(req({ ...auth, url: `http://127.0.0.1:${port}/search`, params, headers: { 'X-Tag': ['a', 'b'], 'X-Amz-Meta': ['c', 'd'] } }))
+        expect(res.status).toBe(200)
+      }
+      for (const { url, headers } of seen) {
+        expect(url).toBe('/search?id=1&sort=name&id=2')
+        expect(headers.filter((_, i) => headers[i - 1] === 'X-Tag')).toEqual(['a', 'b'])
+      }
+      const signed = seen[1].headers
+      expect(signed[signed.indexOf('Authorization') + 1]).toContain('SignedHeaders=host;x-amz-date;x-amz-meta')
+    } finally {
+      echo.close()
+    }
+  })
+
   it('sends Params-tab entries alongside the URL query over the wire', async () => {
     const http = await import('node:http')
     const seen: string[] = []
@@ -425,7 +452,7 @@ describe('query params', () => {
     await new Promise<void>((resolve) => echo.listen(0, '127.0.0.1', resolve))
     const { port } = echo.address() as { port: number }
     try {
-      const res = await executeRequest(req({ url: `http://127.0.0.1:${port}/search?q=1`, params: { page: '2', 'a b': 'c&d' } }))
+      const res = await executeRequest(req({ url: `http://127.0.0.1:${port}/search?q=1`, params: [['page', '2'], ['a b', 'c&d']] }))
       expect(res.status).toBe(200)
       expect(seen[0]).toBe('/search?q=1&page=2&a%20b=c%26d')
     } finally {

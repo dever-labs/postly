@@ -1,4 +1,7 @@
 import { ipcMain } from 'electron'
+import type { HeaderValues } from '../../shared/http-fields'
+import { substituteRecord } from '../services/request-variables'
+import { substitutionFor } from '../services/variable-scopes'
 import { tlsSelectionFor } from './certificates'
 import { loadProtoContent, invokeGrpc } from '../services/grpc'
 
@@ -17,20 +20,25 @@ export function registerGrpcHandlers(): void {
     protoContent: string
     serviceName: string
     methodName: string
-    metadata?: Record<string, string>
+    metadata?: HeaderValues
     requestBody: string
     useTls?: boolean
+    folderId?: string
   }) => {
     try {
+      const { sub, requireResolved } = substitutionFor(args.folderId)
+      const serverUrl = sub(args.serverUrl)
+      const metadata = substituteRecord(args.metadata, sub)
+      requireResolved()
       const result = await invokeGrpc({
-        serverUrl: args.serverUrl,
+        serverUrl,
         protoContent: args.protoContent,
         serviceName: args.serviceName,
         methodName: args.methodName,
-        metadata: args.metadata ?? {},
-        requestBody: args.requestBody,
+        metadata,
+        requestBody: sub(args.requestBody),
         useTls: args.useTls ?? false,
-        tls: args.useTls ? tlsSelectionFor(`https://${args.serverUrl}`).options : undefined,
+        tls: args.useTls ? tlsSelectionFor(`https://${serverUrl}`).options : undefined,
       })
       return result.error ? { error: result.error, duration: result.duration } : { data: result.data, duration: result.duration }
     } catch (err) {

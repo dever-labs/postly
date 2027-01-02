@@ -2,6 +2,7 @@ import '@/lib/monaco-setup'
 import Editor, { useMonaco } from '@monaco-editor/react'
 import React, { useEffect, useRef, useState } from 'react'
 import { useUIStore } from '@/store/ui'
+import { graphqlVariablesDraftError } from '../../../../../shared/graphql'
 
 interface GraphQLTabProps {
   query: string
@@ -180,6 +181,7 @@ export function GraphQLTab({
     acceptSuggestionOnEnter: 'on' as const,
   }
 
+  const variablesError = graphqlVariablesDraftError(variables)
   const monacoTheme = theme === 'light' ? 'vs' : 'vs-dark'
 
   return (
@@ -255,6 +257,9 @@ export function GraphQLTab({
                 options={monacoOptions}
               />
             </div>
+            {variablesError && (
+              <p role="alert" data-testid="graphql-variables-error" className="mt-1 text-xs text-rose-400 light:text-rose-800">{variablesError}</p>
+            )}
           </div>
         </>
       )}

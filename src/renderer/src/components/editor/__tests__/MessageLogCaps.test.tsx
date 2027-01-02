@@ -56,7 +56,7 @@ afterEach(() => {
 
 describe('message log caps', () => {
   it('drops older WebSocket messages, shows an indicator, and clears the log', async () => {
-    render(<WebSocketView url="wss://example.test" headers={[]} onHeadersChange={vi.fn()} />)
+    render(<WebSocketView folderId="f" url="wss://example.test" headers={[]} onHeadersChange={vi.fn()} />)
 
     act(() => {
       for (let i = 0; i < 4; i++) {
@@ -76,7 +76,7 @@ describe('message log caps', () => {
 
   it('drops older MQTT messages, shows an indicator, and clears the log', async () => {
     render(
-      <MqttView
+      <MqttView folderId="f"
         brokerUrl="mqtt://localhost:1883"
         clientId=""
         username=""

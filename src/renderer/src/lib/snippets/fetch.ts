@@ -1,4 +1,4 @@
-import { buildSnippetModel, snippetNotes, type ExportableRequest, type GeneratedSnippet, type SnippetOptions } from './model'
+import { buildSnippetModel, combineHeaders, snippetNotes, type ExportableRequest, type GeneratedSnippet, type SnippetOptions } from './model'
 import { dq, indent, isJsonType, tryParseJson } from './util'
 
 export function generateFetch(req: ExportableRequest, options: SnippetOptions): GeneratedSnippet | null {
@@ -7,7 +7,7 @@ export function generateFetch(req: ExportableRequest, options: SnippetOptions): 
   const pre: string[] = []
   const props: string[] = [`method: ${dq(m.method)},`]
 
-  const headers = m.headers.map((h) => `${dq(h.key)}: ${dq(h.value)},`)
+  const headers = combineHeaders(m.headers).map((h) => `${dq(h.key)}: ${dq(h.value)},`)
   if (m.basic) headers.push(`"Authorization": "Basic " + btoa(${dq(`${m.basic.username}:${m.basic.password}`)}),`)
   if (headers.length > 0) props.push(`headers: {\n${headers.map((h) => `  ${h}`).join('\n')}\n},`)
 

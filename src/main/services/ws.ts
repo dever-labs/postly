@@ -1,5 +1,6 @@
 import type WebSocket from 'ws'
 import type { WebContents } from 'electron'
+import type { HeaderValues } from '../../shared/http-fields'
 import type { TlsOptions } from './certificates'
 
 interface WsConnection {
@@ -28,7 +29,7 @@ function detachSenderDestroyed(sender: WebContents, handler: () => void): () => 
 export async function connectWebSocket(
   connectionId: string,
   url: string,
-  headers: Record<string, string>,
+  headers: HeaderValues,
   sender: WebContents,
   tls: TlsOptions = {}
 ): Promise<void> {

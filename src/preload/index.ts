@@ -139,9 +139,9 @@ const api = {
     test: (data: { url: string }) => ipcRenderer.invoke('postly:proxy:test', data),
   },
   ws: {
-    connect: (data: { connectionId: string; url: string; headers?: Record<string, string> }) =>
+    connect: (data: { connectionId: string; url: string; headers?: Record<string, string | string[]>; folderId?: string }) =>
       ipcRenderer.invoke('postly:ws:connect', data),
-    send: (data: { connectionId: string; message: string }) =>
+    send: (data: { connectionId: string; message: string; folderId?: string }) =>
       ipcRenderer.invoke('postly:ws:send', data),
     disconnect: (data: { connectionId: string }) =>
       ipcRenderer.invoke('postly:ws:disconnect', data),
@@ -161,9 +161,10 @@ const api = {
       protoContent: string
       serviceName: string
       methodName: string
-      metadata?: Record<string, string>
+      metadata?: Record<string, string | string[]>
       requestBody: string
       useTls?: boolean
+      folderId?: string
     }) => ipcRenderer.invoke('postly:grpc:invoke', data),
   },
   mqtt: {
@@ -175,12 +176,13 @@ const api = {
       password?: string
       keepAlive?: number
       cleanSession?: boolean
+      folderId?: string
     }) => ipcRenderer.invoke('postly:mqtt:connect', data),
-    subscribe: (data: { connectionId: string; topic: string; qos?: 0 | 1 | 2 }) =>
+    subscribe: (data: { connectionId: string; topic: string; qos?: 0 | 1 | 2; folderId?: string }) =>
       ipcRenderer.invoke('postly:mqtt:subscribe', data),
-    unsubscribe: (data: { connectionId: string; topic: string }) =>
+    unsubscribe: (data: { connectionId: string; topic: string; folderId?: string }) =>
       ipcRenderer.invoke('postly:mqtt:unsubscribe', data),
-    publish: (data: { connectionId: string; topic: string; payload: string; qos?: 0 | 1 | 2; retain?: boolean }) =>
+    publish: (data: { connectionId: string; topic: string; payload: string; qos?: 0 | 1 | 2; retain?: boolean; folderId?: string }) =>
       ipcRenderer.invoke('postly:mqtt:publish', data),
     disconnect: (data: { connectionId: string }) =>
       ipcRenderer.invoke('postly:mqtt:disconnect', data),

@@ -1,4 +1,6 @@
 import type { BodyType, KeyValuePair, Request } from '@/types'
+import { graphqlBody } from '../../../../shared/graphql'
+import { toHeaderValues } from '../../../../shared/http-fields'
 
 export function safeDecode(s: string): string {
   try { return decodeURIComponent(s.replace(/\+/g, ' ')) } catch { return s }
@@ -142,12 +144,9 @@ export function buildSnippetModel(req: ExportableRequest, options: SnippetOption
   let bodyContent = req.bodyContent
 
   if (req.protocol === 'graphql') {
-    const gql: Record<string, unknown> = { query: req.bodyContent }
     const pc = req.protocolConfig ?? {}
-    if (pc.variables) { try { gql.variables = JSON.parse(pc.variables) } catch { gql.variables = {} } }
-    if (pc.operationName) gql.operationName = pc.operationName
     bodyType = 'raw-json'
-    bodyContent = JSON.stringify(gql)
+    bodyContent = graphqlBody({ query: req.bodyContent, variables: pc.variables, operationName: pc.operationName })
   }
 
   const head = method === 'HEAD'
@@ -173,8 +172,8 @@ export function buildSnippetModel(req: ExportableRequest, options: SnippetOption
 
   const headers: { key: string; value: string }[] = []
   const hasHeader = (name: string) => req.headers.some((h) => h.enabled && h.key.toLowerCase() === name)
-  for (const h of req.headers) {
-    if (!h.enabled || !h.key) continue
+  const rows = Object.entries(toHeaderValues(req.headers)).flatMap(([key, value]) => [value].flat().map((v) => ({ key, value: v })))
+  for (const h of rows) {
     const key = sub(h.key)
     let value = sub(h.value)
     // A {{VAR}} left unresolved is already a placeholder, not a secret
@@ -266,4 +265,16 @@ export function snippetNotes(model: SnippetModel, code: string, options: Snippet
     if (left.length > 0) notes.push(`Unresolved variables kept as placeholders: ${left.join(', ')}`)
   }
   return notes
+}
+
+/** For languages that take headers as an object: a repeated header becomes one comma-separated header, which means the same. */
+export function combineHeaders(headers: SnippetModel['headers']): SnippetModel['headers'] {
+  const byName = new Map<string, { key: string; value: string }>()
+  for (const { key, value } of headers) {
+    const name = key.toLowerCase()
+    const seen = byName.get(name)
+    if (!seen || name === 'authorization') byName.set(name, { key, value })
+    else seen.value += `${name === 'cookie' ? '; ' : ', '}${value}`
+  }
+  return [...byName.values()]
 }

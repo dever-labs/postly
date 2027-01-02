@@ -14,7 +14,7 @@ interface AuthEditorProps {
   inheritedFrom?: string
 }
 
-const ALL_TYPES: { value: AuthType; label: string }[] = [
+export const AUTH_TYPES: { value: AuthType; label: string }[] = [
   { value: 'none',    label: 'None' },
   { value: 'bearer',  label: 'Bearer Token' },
   { value: 'basic',   label: 'Basic Auth' },
@@ -37,8 +37,8 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 export function AuthEditor({ authType, authConfig, onChange, canInherit = true, inheritedFrom }: AuthEditorProps) {
   const types = canInherit
-    ? [{ value: 'inherit' as AuthType, label: 'Inherit' }, ...ALL_TYPES]
-    : ALL_TYPES
+    ? [{ value: 'inherit' as AuthType, label: 'Inherit' }, ...AUTH_TYPES]
+    : AUTH_TYPES
 
   const set = (field: string, value: string) => onChange(authType, { ...authConfig, [field]: value })
 

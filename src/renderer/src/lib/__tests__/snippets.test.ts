@@ -61,6 +61,21 @@ describe('code snippets', () => {
     expect(c).not.toContain('TryAddWithoutValidation("Content-Type"')
   })
 
+  it('keeps repeated parameters and headers in every language', () => {
+    const row = (key: string, value: string) => ({ key, value, enabled: true })
+    const over = { params: [row('id', '1'), row('id', '2')], headers: [row('X-Tag', 'a'), row('X-Tag', 'b')] } as never
+    for (const l of LANGUAGES) expect(gen(l.id, over).code).toContain('?id=1&id=2')
+    for (const l of ['fetch', 'axios', 'python'] as const) expect(gen(l, over).code).toContain('"X-Tag": "a, b"')
+    expect(gen('go', over).code.match(/Header\.Add\("X-Tag"/g)).toHaveLength(2)
+    expect(gen('csharp', over).code.match(/"X-Tag"/g)).toHaveLength(2)
+    expect(gen('curl', over).code.match(/X-Tag/g)).toHaveLength(2)
+  })
+
+  it('keeps invalid GraphQL variables as typed instead of dropping them', () => {
+    const { code } = gen('curl', { protocol: 'graphql', bodyContent: '{ me }', protocolConfig: { variables: '{"id": {{ID}}}' } })
+    expect(code).toContain('"variables":{"id": {{ID}}}')
+  })
+
   it('redacts credentials unless secrets are included', () => {
     for (const l of LANGUAGES) {
       const out = gen(l.id, {}, false)
