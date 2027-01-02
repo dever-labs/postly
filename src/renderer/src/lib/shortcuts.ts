@@ -28,7 +28,7 @@ export interface ShortcutDef {
 }
 
 export type ShortcutId =
-  | 'send' | 'cancel' | 'new-request' | 'save' | 'undo' | 'focus-url'
+  | 'send' | 'cancel' | 'new-request' | 'duplicate' | 'save' | 'undo' | 'focus-url'
   | 'palette' | 'back' | 'forward' | 'help' | 'settings' | 'focus-search'
   | 'prev-request' | 'next-request' | 'toggle-sidebar' | 'environment'
 
@@ -36,6 +36,7 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'send', label: 'Send request', group: 'Requests', scope: 'app', combos: [{ key: 'Enter', mod: true }] },
   { id: 'cancel', label: 'Cancel in-flight request', group: 'Requests', scope: 'app', combos: [{ key: 'Escape' }] },
   { id: 'new-request', label: 'New request', group: 'Requests', scope: 'app', combos: [{ key: 'n', mod: true }] },
+  { id: 'duplicate', label: 'Duplicate request', group: 'Requests', scope: 'app', combos: [{ key: 'd', mod: true }] },
   { id: 'save', label: 'Save request', group: 'Requests', scope: 'global', combos: [{ key: 's', mod: true }] },
   { id: 'undo', label: 'Undo unsaved edit', group: 'Requests', scope: 'idle', combos: [{ key: 'z', mod: true }] },
   { id: 'focus-url', label: 'Focus URL bar', group: 'Requests', scope: 'app', combos: [{ key: 'l', mod: true }] },

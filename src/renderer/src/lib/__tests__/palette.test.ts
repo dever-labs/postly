@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { buildItems, searchItems } from '../palette'
+import { ACTIONS, buildItems, searchItems } from '../palette'
 import type { Environment, Folder, Request } from '@/types'
 
 const folder = (id: string, name: string, parentId?: string, integrationId?: string) =>
@@ -24,7 +24,7 @@ describe('buildItems', () => {
   })
 
   it('includes actions and environments', () => {
-    expect(items.filter((i) => i.kind === 'action')).toHaveLength(5)
+    expect(items.filter((i) => i.kind === 'action')).toHaveLength(ACTIONS.length)
     expect(items.filter((i) => i.kind === 'environment').map((i) => i.id)).toEqual(['e1', 'e2'])
   })
 })

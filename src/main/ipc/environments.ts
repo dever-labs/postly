@@ -7,7 +7,7 @@ export function registerEnvironmentHandlers(): void {
   ipcMain.handle('postly:environments:list', async () => {
     try {
       return { data: {
-        environments: queryAll('SELECT * FROM environments ORDER BY created_at ASC'),
+        environments: queryAll('SELECT * FROM environments ORDER BY created_at ASC, rowid ASC'),
         vars: queryAll('SELECT * FROM env_vars')
       }}
     } catch (err) { return { error: String(err) } }

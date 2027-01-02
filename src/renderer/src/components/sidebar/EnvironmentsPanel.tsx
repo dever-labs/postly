@@ -1,7 +1,8 @@
-import { Check, Plus, Trash2, X } from 'lucide-react'
+import { Check, Copy, Plus, Trash2, X } from 'lucide-react'
 import React, { useRef, useState } from 'react'
 import { useEnvironmentsStore } from '@/store/environments'
 import { useUIStore } from '@/store/ui'
+import { duplicateEnvironment } from '@/lib/duplicateActions'
 import { deleteEnvironmentWithConfirm } from '@/lib/deleteActions'
 import { DOT_CLASSES } from '@/lib/environmentColors'
 import { cn } from '@/lib/utils'
@@ -81,6 +82,14 @@ export function EnvironmentsPanel() {
               <span className="flex-1 truncate">{env.name}</span>
               {env.color && <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-sm', DOT_CLASSES[env.color])} />}
 
+              <button
+                onClick={(e) => { e.stopPropagation(); void duplicateEnvironment(env.id) }}
+                title="Duplicate"
+                aria-label={`Duplicate ${env.name}`}
+                className="shrink-0 rounded-sm p-0.5 text-th-text-faint opacity-0 hover:text-th-text-primary focus:outline-hidden focus-visible:opacity-100 group-hover/env:opacity-100"
+              >
+                <Copy className="h-3.5 w-3.5" />
+              </button>
               <button
                 onClick={(e) => { e.stopPropagation(); deleteEnvironmentWithConfirm(env, vars.filter((v) => v.envId === env.id).length) }}
                 aria-label={`Delete ${env.name}`}
