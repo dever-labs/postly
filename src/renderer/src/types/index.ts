@@ -155,6 +155,8 @@ export interface HttpRequest {
   url: string
   headers: HeaderValues
   params?: QueryParams
+  /** Values for the `:name` segments of the URL. */
+  pathParams?: Record<string, string>
   body?: string
   /** Set for GraphQL requests; the main process builds the body from it once variables are resolved. */
   graphql?: GraphqlRequest
@@ -261,6 +263,7 @@ export interface HistoryEntryDetail extends HistoryEntrySummary {
     headers?: HeaderValues
     /** Entries saved by older versions hold a record. */
     params?: QueryParams | Record<string, string>
+    pathParams?: Record<string, string>
     body?: string
     bodyType?: BodyType
     authType?: AuthType

@@ -8,23 +8,51 @@ import { cn } from '@/lib/utils'
 interface ParamsTabProps {
   params: KeyValuePair[]
   onChange: (params: KeyValuePair[]) => void
+  /** The `:name` segments of the URL. */
+  pathNames: string[]
+  pathValues: Record<string, string>
+  onPathChange: (values: Record<string, string>) => void
 }
 
-export const ParamsTab = React.memo(function ParamsTab({ params, onChange }: ParamsTabProps) {
+const field = 'w-full rounded-sm border border-th-border-strong bg-th-surface px-3 py-1.5 text-sm text-th-text-primary placeholder:text-th-text-subtle focus:border-th-border-strong focus:outline-hidden focus:ring-1 focus:ring-th-border-strong'
+
+export const ParamsTab = React.memo(function ParamsTab({ params, onChange, pathNames, pathValues, onPathChange }: ParamsTabProps) {
   const addRow = () => {
     onChange([...params, { id: crypto.randomUUID(), key: '', value: '', enabled: true }])
   }
 
-  const updateRow = (id: string, field: keyof KeyValuePair, value: unknown) => {
-    onChange(params.map((p) => (p.id === id ? { ...p, [field]: value } : p)))
+  const updateRow = (id: string, name: keyof KeyValuePair, value: unknown) => {
+    onChange(params.map((p) => (p.id === id ? { ...p, [name]: value } : p)))
   }
 
   const deleteRow = (id: string) => {
     onChange(params.filter((p) => p.id !== id))
   }
 
+  const setPathValue = (name: string, value: string) =>
+    onPathChange(Object.fromEntries(pathNames.map((n) => [n, n === name ? value : pathValues[n] ?? ''])))
+
   return (
     <div className="flex flex-col gap-1 p-3">
+      {pathNames.length > 0 && (
+        <div data-testid="path-params" className="mb-3 flex flex-col gap-1">
+          <p className="px-1 text-xs text-th-text-subtle">Path parameters</p>
+          {pathNames.map((name) => (
+            <div key={name} className="grid grid-cols-[24px_1fr_1fr_28px] items-center gap-1">
+              <span />
+              <span className="truncate px-3 font-mono text-sm text-th-text-secondary" title={name}>{name}</span>
+              <EnvInput
+                aria-label={`Value of ${name}`}
+                value={pathValues[name] ?? ''}
+                onChange={(v) => setPathValue(name, v)}
+                placeholder="Value"
+                className={field}
+              />
+            </div>
+          ))}
+          <p className="mt-2 px-1 text-xs text-th-text-subtle">Query parameters</p>
+        </div>
+      )}
       {params.length > 0 && (
         <div className="mb-1 grid grid-cols-[24px_1fr_1fr_28px] gap-1 px-1 text-xs text-th-text-subtle">
           <span />
@@ -34,9 +62,10 @@ export const ParamsTab = React.memo(function ParamsTab({ params, onChange }: Par
         </div>
       )}
 
-      {params.map((param) => (
+      {params.map((param, index) => (
+        // By position: a row from the URL gets a new id on its first edit, which should not take the focus away
         <div
-          key={param.id}
+          key={index}
           className={cn('grid grid-cols-[24px_1fr_1fr_28px] items-center gap-1', !param.enabled && 'opacity-50')}
         >
           <input
@@ -49,13 +78,13 @@ export const ParamsTab = React.memo(function ParamsTab({ params, onChange }: Par
             value={param.key}
             onChange={(v) => updateRow(param.id, 'key', v)}
             placeholder="Key"
-            className="w-full rounded-sm border border-th-border-strong bg-th-surface px-3 py-1.5 text-sm text-th-text-primary placeholder:text-th-text-subtle focus:border-th-border-strong focus:outline-hidden focus:ring-1 focus:ring-th-border-strong"
+            className={field}
           />
           <EnvInput
             value={param.value}
             onChange={(v) => updateRow(param.id, 'value', v)}
             placeholder="Value"
-            className="w-full rounded-sm border border-th-border-strong bg-th-surface px-3 py-1.5 text-sm text-th-text-primary placeholder:text-th-text-subtle focus:border-th-border-strong focus:outline-hidden focus:ring-1 focus:ring-th-border-strong"
+            className={field}
           />
           <button
             onClick={() => deleteRow(param.id)}

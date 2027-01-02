@@ -29,6 +29,8 @@ export interface HttpRequest {
   headers: HeaderValues
   /** Enabled query parameters from the Params tab, appended to the URL */
   params?: QueryParams
+  /** Values for the `:name` segments of the URL. Filled in by the IPC layer. */
+  pathParams?: Record<string, string>
   body?: string
   /** GraphQL parts as entered; the IPC layer builds the sent body from them. */
   graphql?: GraphqlRequest

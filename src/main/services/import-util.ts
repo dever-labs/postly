@@ -18,8 +18,8 @@ export function parseQuery(query: string) {
 
 /**
  * Splits the query string and fragment off a URL. Postly keeps query parameters in their own table,
- * and has no per-request path variables, so `/:id` segments become `{{id}}` (the caller records them
- * as collection variables).
+ * and these tools share path values between requests, so `/:id` segments become `{{id}}` (the caller
+ * records them as collection variables).
  */
 export function splitUrl(raw: string, pathVariables: Map<string, string>, declared: Obj[] = []): { url: string; query: string | null } {
   const hash = raw.indexOf('#')

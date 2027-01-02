@@ -18,6 +18,7 @@ import { ParamsTab } from '@/components/editor/tabs/ParamsTab'
 import { HeadersTab } from '@/components/editor/tabs/HeadersTab'
 import { AuthTab } from '@/components/editor/tabs/AuthTab'
 import { ExtractTab } from '@/components/editor/tabs/ExtractTab'
+import { allParams, applyParamsEdit, applyUrlEdit, displayUrl, parsePathParams, pathParamNames, PATH_PARAMS_KEY } from '../../../../shared/request-url'
 import { EXTRACT_RULES_KEY, parseRules } from '../../../../shared/extract'
 import { SslEditor } from '@/components/editor/SslEditor'
 import { GRID, NetworkEditor } from '@/components/editor/NetworkEditor'
@@ -65,6 +66,9 @@ function BreadcrumbItem({
 function pcGet(config: Record<string, string>, key: string): string {
   return config[key] ?? ''
 }
+
+/** Protocols whose URL shares its query with the Params rows. */
+const hasQuery = (protocol: string | undefined): boolean => !protocol || protocol === 'http' || protocol === 'graphql'
 
 export function RequestEditor({ response }: { response?: React.ReactNode }) {
   const editingRequest = useRequestsStore((state) => state.editingRequest)
@@ -137,7 +141,22 @@ export function RequestEditor({ response }: { response?: React.ReactNode }) {
   })
 
   // Stable callbacks for tab components — must be before early return (Rules of Hooks)
-  const onParamsChange = useCallback((p: KeyValuePair[]) => updateField('params', p), [updateField])
+  const onParamsChange = useCallback((rows: KeyValuePair[]) => {
+    const { editingRequest: request, updateFields } = useRequestsStore.getState()
+    if (!request) return
+    const { url, params } = applyParamsEdit(rows, request.url)
+    updateFields({ params, ...(url !== request.url && { url }) })
+  }, [])
+  const onUrlChange = useCallback((text: string) => {
+    const { editingRequest: request, updateFields } = useRequestsStore.getState()
+    if (!request) return
+    if (!hasQuery(request.protocol)) { updateFields({ url: text }); return }
+    const { url, params } = applyUrlEdit(text, request.url, request.params)
+    updateFields({ url, ...(params !== request.params && { params }) })
+  }, [])
+  const url = editingRequest?.url ?? ''
+  const params = editingRequest?.params
+  const shownParams = useMemo(() => allParams(url, params ?? []), [url, params])
   const onHeadersChange = useCallback((h: KeyValuePair[]) => updateField('headers', h), [updateField])
   const onBodyTypeChange = useCallback((t: BodyType) => updateField('bodyType', t), [updateField])
   const onBodyContentChange = useCallback((c: string) => updateField('bodyContent', c), [updateField])
@@ -256,9 +275,9 @@ export function RequestEditor({ response }: { response?: React.ReactNode }) {
         )}
         <UrlBar
           onPasteText={(text) => (looksLikeCurl(text) ? importCurlIntoActive(text) : false)}
-          value={editingRequest.url}
-          onChange={(url) => updateField('url', url)}
-          onSend={protocol === 'http' || protocol === 'graphql' ? sendRequest : undefined}
+          value={hasQuery(protocol) ? displayUrl(url, editingRequest.params) : url}
+          onChange={onUrlChange}
+          onSend={hasQuery(protocol) ? sendRequest : undefined}
           isLoading={isLoading}
         />
         {(protocol === 'http' || protocol === 'graphql') && (
@@ -384,7 +403,13 @@ export function RequestEditor({ response }: { response?: React.ReactNode }) {
             {protocol === 'http' && (
               <>
                 <TabsContent value="params" className="min-h-0 flex-1 overflow-auto">
-                  <ParamsTab params={editingRequest.params} onChange={onParamsChange} />
+                  <ParamsTab
+                    params={shownParams}
+                    onChange={onParamsChange}
+                    pathNames={pathParamNames(url)}
+                    pathValues={parsePathParams(pc[PATH_PARAMS_KEY])}
+                    onPathChange={(values) => updatePc(PATH_PARAMS_KEY, JSON.stringify(values))}
+                  />
                 </TabsContent>
                 <TabsContent value="body" className="flex-1 overflow-hidden">
                   <Suspense fallback={null}>

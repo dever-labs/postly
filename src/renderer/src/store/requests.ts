@@ -10,6 +10,7 @@ import { useHistoryStore } from './history'
 import { useVariablesStore } from './variables'
 import { EXTRACT_RULES_KEY, parseRules } from '../../../shared/extract'
 import { graphqlBody, type GraphqlRequest } from '../../../shared/graphql'
+import { canonicalUrl, parsePathParams, pathParamNames, PATH_PARAMS_KEY } from '../../../shared/request-url'
 import { toHeaderValues, toQueryParams, type HeaderValues, type QueryParams } from '../../../shared/http-fields'
 import { MAX_STREAM_EVENTS, type StreamEvent, type StreamKind } from '../../../shared/stream'
 
@@ -108,6 +109,8 @@ interface RequestsState {
   openHistoryEntry: (entry: HistoryEntryDetail) => void
   clearActiveRequest: () => void
   updateField: (field: keyof Request, value: unknown) => void
+  /** Changes fields that belong together in one step, also for undo. */
+  updateFields: (patch: Partial<Request>) => void
   undoRequest: () => void
   /** Sends the open request. In a protected environment, requests that change something ask first. */
   sendRequest: (options?: { confirmed?: boolean }) => Promise<void>
@@ -196,7 +199,10 @@ function getRootCollectionId(folderId: string, folders: Array<{ id: string; pare
 }
 
 function isEqualToSaved(a: Request, b: Request): boolean {
+  // The same URL can be stored with its query in the URL or as rows
+  if (canonicalUrl(a.url, a.params) !== canonicalUrl(b.url, b.params)) return false
   for (const field of DIRTY_FIELDS) {
+    if (field === 'url' || field === 'params') continue
     const av = a[field]
     const bv = b[field]
     if (JSON.stringify(av) !== JSON.stringify(bv)) return false
@@ -288,7 +294,7 @@ export const useRequestsStore = create<RequestsState>((set, get) => {
       bodyContent: r.body ?? '',
       authType: r.authType ?? 'none',
       authConfig: r.authConfig ?? {},
-      protocolConfig: {},
+      protocolConfig: r.pathParams ? { [PATH_PARAMS_KEY]: JSON.stringify(r.pathParams) } : {},
       sslVerification: r.sslVerification ?? 'inherit',
       isDirty: false,
       sortOrder: 0,
@@ -321,12 +327,17 @@ export const useRequestsStore = create<RequestsState>((set, get) => {
     set({ activeRequestId: null, editingRequest: null, savedRequest: null, ...emptyResponse() })
   },
 
-  updateField: (field: keyof Request, value: unknown) => {
+  updateField: (field: keyof Request, value: unknown) => get().updateFields({ [field]: value }),
+
+  updateFields: (patch) => {
+    const fields = Object.keys(patch) as (keyof Request)[]
+    const field = fields[0]
+    const changesRequest = fields.some((f) => DIRTY_FIELDS.has(f))
     set((state) => {
       if (!state.editingRequest) return state
-      if (isScratchId(state.editingRequest.id)) return { editingRequest: { ...state.editingRequest, [field]: value } }
+      if (isScratchId(state.editingRequest.id)) return { editingRequest: { ...state.editingRequest, ...patch } }
 
-      if (DIRTY_FIELDS.has(field)) {
+      if (changesRequest) {
         // Push undo snapshot when: switching to a different field, OR 1s since last push
         if (field !== lastUndoField) {
           if (undoPushTimer) { clearTimeout(undoPushTimer); undoPushTimer = null }
@@ -343,8 +354,8 @@ export const useRequestsStore = create<RequestsState>((set, get) => {
         }
       }
 
-      const updated: Request = { ...state.editingRequest, [field]: value }
-      if (DIRTY_FIELDS.has(field)) {
+      const updated: Request = { ...state.editingRequest, ...patch }
+      if (changesRequest) {
         const { savedRequest } = state
         // If the change restores us to the saved state (e.g. native Ctrl+Z in an input),
         // clear dirty and delete the draft rather than marking it dirty again.
@@ -446,6 +457,8 @@ export const useRequestsStore = create<RequestsState>((set, get) => {
       folderId: editingRequest.folderId,
     }
     httpRequest.params = toQueryParams(editingRequest.params)
+    const pathParams = parsePathParams(pc[PATH_PARAMS_KEY])
+    if (pathParamNames(editingRequest.url).length > 0) httpRequest.pathParams = pathParams
     if (graphql) httpRequest.graphql = graphql
     if (resume) httpRequest.headers = { ...httpRequest.headers, 'Last-Event-ID': resume.lastEventId }
     const extractRules = parseRules(pc[EXTRACT_RULES_KEY])

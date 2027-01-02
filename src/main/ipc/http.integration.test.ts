@@ -133,4 +133,14 @@ describe('http IPC integration', () => {
       expect(mockExecuteRequest).not.toHaveBeenCalled()
     })
   })
+  it('fills in path parameters encoded, with variables, and reports those without a value', async () => {
+    mockQueryOne.mockImplementation((sql: string) => (sql.includes('FROM environments') ? { id: 'e', name: 'Dev' } : null))
+    mockQueryAll.mockImplementation((sql: string) => (sql.includes('env_vars') ? [{ key: 'USER', value: 'a/b' }, { key: 'base', value: 'https://h' }] : []))
+    mockExecuteRequest.mockResolvedValue({ status: 200, statusText: 'OK', headers: {}, body: '', duration: 1, size: 0 })
+    const result = await handlers['postly:http:execute']({ sender: makeSender(1) }, {
+      ...makeRequest('path'), url: '{{base}}/users/:id/:part', pathParams: { id: '{{USER}}', part: '' },
+    }) as { data: { logs: { level: string; message: string }[] } }
+    expect(mockExecuteRequest.mock.calls[0][0].url).toBe('https://h/users/a%2Fb/:part')
+    expect(result.data.logs).toContainEqual(expect.objectContaining({ level: 'warn', message: 'Path parameters without a value were sent as written: :part' }))
+  })
 })

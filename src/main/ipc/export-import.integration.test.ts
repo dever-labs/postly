@@ -476,7 +476,7 @@ describe('importData integration', () => {
     expect(rows<{ name: string; url: string }>(
       `SELECT name, url FROM requests ORDER BY name ASC`,
     )).toEqual(expect.arrayContaining([
-      { name: 'getPet', url: '{{baseUrl}}/pets/{{petId}}' },
+      { name: 'getPet', url: '{{baseUrl}}/pets/:petId' },
       { name: 'List pets', url: '{{baseUrl}}/pets' },
       { name: 'Log in', url: '{{baseUrl}}/login' },
     ]))

@@ -1,5 +1,6 @@
 import type { BodyType, KeyValuePair, Request } from '@/types'
 import { graphqlBody } from '../../../../shared/graphql'
+import { fillPathParams, parsePathParams, PATH_PARAMS_KEY } from '../../../../shared/request-url'
 import { toHeaderValues } from '../../../../shared/http-fields'
 
 export function safeDecode(s: string): string {
@@ -124,7 +125,14 @@ export function buildSnippetModel(req: ExportableRequest, options: SnippetOption
   const notes: string[] = []
   const sub = (s: string) => interpolate(s, options.variables)
 
-  let url = sub(req.url)
+  const pathParams = parsePathParams(req.protocolConfig?.[PATH_PARAMS_KEY])
+  let pathRedacted = false
+  const masked = options.includeSecrets ? pathParams : Object.fromEntries(Object.entries(pathParams).map(([name, value]) => {
+    if (value === '' || !SENSITIVE_KEY.test(name) || PLACEHOLDER_ONLY.test(value)) return [name, value]
+    pathRedacted = true
+    return [name, '<redacted>']
+  }))
+  let url = sub(fillPathParams(req.url, masked, (value) => encodeKeepingVars(sub(value))))
   const activeParams = req.params.filter((p) => p.enabled && p.key)
   const queryParts = activeParams.map((p) => `${encodeKeepingVars(sub(p.key))}=${encodeKeepingVars(sub(p.value))}`)
   const paramIsSecret = activeParams.map((p) => SENSITIVE_KEY.test(sub(p.key)) && !PLACEHOLDER_ONLY.test(p.value))
@@ -136,7 +144,7 @@ export function buildSnippetModel(req: ExportableRequest, options: SnippetOption
   if (!options.includeSecrets) {
     const r = redactUrl(url)
     url = r.url
-    redacted = r.changed || paramIsSecret.some(Boolean)
+    redacted = r.changed || pathRedacted || paramIsSecret.some(Boolean)
   }
 
   const method = req.protocol === 'graphql' ? 'POST' : req.method

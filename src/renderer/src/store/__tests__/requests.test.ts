@@ -495,3 +495,18 @@ describe('protected environments', () => {
     expect(mockHttpExecute).toHaveBeenCalledTimes(1)
   })
 })
+
+describe('updateFields', () => {
+  it('undoes URL and params together, and is clean again when the same query is typed back', () => {
+    const saved = makeRequest({ url: 'https://h/a?x=1' })
+    mockDraftsGet.mockResolvedValue({ data: null })
+    useRequestsStore.getState().setActiveRequest(saved)
+    const rows = (value: string) => [{ id: 'r', key: 'x', value, enabled: true }]
+    useRequestsStore.getState().updateFields({ url: 'https://h/a', params: rows('2') })
+    expect(useRequestsStore.getState().editingRequest?.isDirty).toBe(true)
+    useRequestsStore.getState().updateFields({ url: 'https://h/a', params: rows('1') })
+    expect(useRequestsStore.getState().editingRequest?.isDirty).toBe(false)
+    useRequestsStore.getState().undoRequest()
+    expect(useRequestsStore.getState().editingRequest).toMatchObject({ url: 'https://h/a?x=1', params: [], isDirty: false })
+  })
+})

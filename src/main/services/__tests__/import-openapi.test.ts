@@ -23,7 +23,7 @@ describe('OpenAPI 3 import', () => {
     const { collections, warnings } = await previewImport(fixture('petstore-oas3.yaml'))
     const { variables, folders, environments } = collections[0].collection
     expect(variables).toContainEqual({ key: 'baseUrl', value: 'https://api.example.com/v1', isSecret: false })
-    expect(variables).toContainEqual({ key: 'petId', value: '7', isSecret: false })
+    expect(variables?.some((v) => v.key === 'petId')).toBe(false)
     expect(environments).toEqual([
       {
         name: 'api.example.com',
@@ -38,8 +38,22 @@ describe('OpenAPI 3 import', () => {
       },
     ])
     expect(folders[0].requests[0].url).toBe('{{baseUrl}}/pets')
-    expect(folders[0].requests[2].url).toBe('{{baseUrl}}/pets/{{petId}}')
+    expect(folders[0].requests[2].url).toBe('{{baseUrl}}/pets/:petId')
+    expect(folders[0].requests[2].protocolConfig).toEqual({ pathParams: '{"petId":"7"}' })
     expect(warnings.some((warning) => warning.includes('only the first is used as {{baseUrl}}'))).toBe(false)
+  })
+
+  it('keeps a variable for a path parameter that is only part of a segment', async () => {
+    const param = (name: string) => ({ name, in: 'path', required: true, schema: { type: 'string', default: `${name}1` } })
+    const { collections } = await previewImport(JSON.stringify({
+      openapi: '3.0.0', info: { title: 'T' }, servers: [{ url: 'https://h' }],
+      paths: { '/files/{file}.json/{file}/{rev}': { get: { summary: 'Get', parameters: [param('file'), param('rev')], responses: {} } } },
+    }))
+    const { collection } = collections[0]
+    const request = [...collection.requests, ...collection.folders.flatMap((f) => f.requests)][0]
+    expect(request.url).toBe('{{baseUrl}}/files/{{file}}.json/:file/:rev')
+    expect(JSON.parse(String(request.protocolConfig.pathParams))).toEqual({ file: 'file1', rev: 'rev1' })
+    expect(collection.variables).toContainEqual({ key: 'file', value: 'file1', isSecret: false })
   })
 
   it('merges path-level parameters and marks only required ones enabled', async () => {
@@ -102,7 +116,7 @@ describe('Swagger 2 import', () => {
     expect(col.environments).toBeUndefined()
     expect(col.auth.type).toBe('basic')
     const put = col.folders[0].requests[0]
-    expect(put).toMatchObject({ method: 'PUT', url: '{{baseUrl}}/items/{{id}}', bodyType: 'raw-json' })
+    expect(put).toMatchObject({ method: 'PUT', url: '{{baseUrl}}/items/:id', bodyType: 'raw-json' })
     expect(JSON.parse(put.bodyContent)).toEqual({ label: 'string' })
     const form = col.requests[0]
     expect(form.bodyType).toBe('x-www-form-urlencoded')
