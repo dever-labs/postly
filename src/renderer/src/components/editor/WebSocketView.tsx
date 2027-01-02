@@ -3,6 +3,7 @@ import { Send, Plug, PlugZap, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { clearBoundedMessages, appendBoundedMessages, type BoundedMessageLog } from '@/lib/boundedMessageLog'
 import type { KeyValuePair } from '@/types'
+import { toHeaderValues } from '../../../../shared/http-fields'
 import { HeadersTab } from './tabs/HeadersTab'
 
 interface WsMessage {
@@ -13,12 +14,14 @@ interface WsMessage {
 }
 
 interface WebSocketViewProps {
+  /** Folder of the request, for collection variables. */
+  folderId: string
   url: string
   headers: KeyValuePair[]
   onHeadersChange: (h: KeyValuePair[]) => void
 }
 
-export function WebSocketView({ url, headers, onHeadersChange }: WebSocketViewProps) {
+export function WebSocketView({ folderId, url, headers, onHeadersChange }: WebSocketViewProps) {
   const [connected, setConnected] = useState(false)
   const [connecting, setConnecting] = useState(false)
   const [messageLog, setMessageLog] = useState<BoundedMessageLog<WsMessage>>(() => clearBoundedMessages<WsMessage>())
@@ -67,12 +70,11 @@ export function WebSocketView({ url, headers, onHeadersChange }: WebSocketViewPr
     if (!url.trim()) return
     setConnecting(true)
     setError(null)
-    const hdrs: Record<string, string> = {}
-    headers.filter((h) => h.enabled && h.key).forEach((h) => { hdrs[h.key] = h.value })
     const { error: err } = await window.api.ws.connect({
       connectionId: connectionId.current,
       url,
-      headers: hdrs,
+      headers: toHeaderValues(headers),
+      folderId,
     })
     if (err) {
       setConnecting(false)
@@ -87,12 +89,12 @@ export function WebSocketView({ url, headers, onHeadersChange }: WebSocketViewPr
 
   const send = async () => {
     if (!sendText.trim() || !connected) return
-    const msg = sendText
     setSendText('')
+    const { data, error: err } = await window.api.ws.send({ connectionId: connectionId.current, message: sendText, folderId }) as { data?: { message: string }; error?: string }
+    if (!data) { setError(String(err)); return }
     setMessageLog((prev) => appendBoundedMessages(prev, [
-      { id: crypto.randomUUID(), direction: 'out', data: msg, timestamp: Date.now() },
+      { id: crypto.randomUUID(), direction: 'out', data: data.message, timestamp: Date.now() },
     ]))
-    await window.api.ws.send({ connectionId: connectionId.current, message: msg })
   }
 
   const messages = messageLog.items

@@ -111,4 +111,26 @@ describe('http IPC integration', () => {
     const secondResult = await second
     expect(secondResult.data?.body).toBe('req-2')
   })
+
+  describe('GraphQL variables', () => {
+    const graphql = (variables: string) => ({ ...makeRequest('gql'), bodyType: 'raw-json', body: '{}', graphql: { query: '{ me(name: "{{NAME}}") }', variables } })
+    const env = (values: Record<string, string>) => {
+      mockQueryOne.mockImplementation((sql: string) => (sql.includes('FROM environments') ? { id: 'e', name: 'Dev' } : null))
+      mockQueryAll.mockImplementation((sql: string) => (sql.includes('env_vars') ? Object.entries(values).map(([key, value]) => ({ key, value })) : []))
+    }
+
+    it('are filled in before they are checked, and values are escaped in the query', async () => {
+      env({ ID: '7', NAME: 'a"b' })
+      mockExecuteRequest.mockResolvedValue({ status: 200, statusText: 'OK', headers: {}, body: '{}', duration: 1, size: 2 })
+      await handlers['postly:http:execute']({ sender: makeSender(1) }, graphql('{"id": {{ID}}}'))
+      expect(JSON.parse(mockExecuteRequest.mock.calls[0][0].body as string)).toEqual({ query: '{ me(name: "a"b") }', variables: { id: 7 } })
+    })
+
+    it('stop the request when they are not valid', async () => {
+      env({})
+      const result = await handlers['postly:http:execute']({ sender: makeSender(1) }, graphql('{"id": 1,}')) as { error?: string }
+      expect(result.error).toMatch(/GraphQL variables are not valid JSON/)
+      expect(mockExecuteRequest).not.toHaveBeenCalled()
+    })
+  })
 })

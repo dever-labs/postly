@@ -15,8 +15,8 @@ export function createSubstitution(scopes: VariableScopes, dynamic?: (name: stri
   }
 }
 
-export const substituteRecord = (record: Record<string, string> | undefined, sub: Substitute): Record<string, string> =>
-  Object.fromEntries(Object.entries(record ?? {}).map(([k, v]) => [k, typeof v === 'string' ? sub(v) : v]))
+export const substituteRecord = <T extends string | string[]>(record: Record<string, T> | undefined, sub: Substitute): Record<string, T> =>
+  Object.fromEntries(Object.entries(record ?? {}).map(([k, v]) => [k, (Array.isArray(v) ? v.map(sub) : typeof v === 'string' ? sub(v) : v) as T]))
 
 /** Substitutes inside a request body. Form bodies are JSON lists, so each key and value is substituted separately to keep the JSON valid. */
 export function substituteBody(bodyType: string, body: string | undefined, sub: Substitute): string | undefined {

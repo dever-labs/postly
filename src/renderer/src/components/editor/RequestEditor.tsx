@@ -19,6 +19,7 @@ import { ExtractTab } from '@/components/editor/tabs/ExtractTab'
 import { EXTRACT_RULES_KEY, parseRules } from '../../../../shared/extract'
 import { SslEditor } from '@/components/editor/SslEditor'
 import { GRID, NetworkEditor } from '@/components/editor/NetworkEditor'
+import { useInheritedAuth } from '@/components/editor/useInheritedAuth'
 import { useInheritedNetwork } from '@/components/editor/useInheritedNetwork'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs'
 import { useRequestsStore, isScratchId } from '@/store/requests'
@@ -72,6 +73,7 @@ export function RequestEditor() {
   const discardDraft = useRequestsStore((state) => state.discardDraft)
   const folders = useCollectionsStore((s) => s.folders)
   const inheritedNetwork = useInheritedNetwork(editingRequest?.folderId)
+  const inheritedAuth = useInheritedAuth(editingRequest?.folderId)
   const integrations = useIntegrationsStore((s) => s.integrations)
   const selectItem = useUIStore((state) => state.selectItem)
   const openGitAction = useUIStore((s) => s.openGitAction)
@@ -297,6 +299,7 @@ export function RequestEditor() {
       <div className="flex-1 overflow-hidden">
         {protocol === 'websocket' && (
           <WebSocketView
+            folderId={editingRequest.folderId}
             url={editingRequest.url}
             headers={editingRequest.headers}
             onHeadersChange={(h) => updateField('headers', h)}
@@ -305,6 +308,7 @@ export function RequestEditor() {
 
         {protocol === 'grpc' && (
           <GrpcView
+            folderId={editingRequest.folderId}
             serverUrl={editingRequest.url}
             protoContent={pcGet(pc, 'protoContent')}
             serviceName={pcGet(pc, 'service')}
@@ -323,6 +327,7 @@ export function RequestEditor() {
 
         {protocol === 'mqtt' && (
           <MqttView
+            folderId={editingRequest.folderId}
             brokerUrl={editingRequest.url}
             clientId={pcGet(pc, 'clientId')}
             username={pcGet(pc, 'username')}
@@ -394,6 +399,7 @@ export function RequestEditor() {
                 authConfig={editingRequest.authConfig}
                 onTypeChange={onAuthTypeChange}
                 onConfigChange={onAuthConfigChange}
+                inheritedFrom={inheritedAuth}
               />
             </TabsContent>
             <TabsContent value="extract">

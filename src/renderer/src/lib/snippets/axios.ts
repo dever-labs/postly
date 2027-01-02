@@ -1,4 +1,4 @@
-import { buildSnippetModel, snippetNotes, type ExportableRequest, type GeneratedSnippet, type SnippetOptions } from './model'
+import { buildSnippetModel, combineHeaders, snippetNotes, type ExportableRequest, type GeneratedSnippet, type SnippetOptions } from './model'
 import { dq, indent, isJsonType, tryParseJson } from './util'
 
 export function generateAxios(req: ExportableRequest, options: SnippetOptions): GeneratedSnippet | null {
@@ -8,7 +8,7 @@ export function generateAxios(req: ExportableRequest, options: SnippetOptions): 
   const pre: string[] = []
   const props: string[] = [`method: ${dq(m.method.toLowerCase())},`, `url: ${dq(m.url)},`]
 
-  if (m.headers.length > 0) props.push(`headers: {\n${m.headers.map((h) => `  ${dq(h.key)}: ${dq(h.value)},`).join('\n')}\n},`)
+  if (m.headers.length > 0) props.push(`headers: {\n${combineHeaders(m.headers).map((h) => `  ${dq(h.key)}: ${dq(h.value)},`).join('\n')}\n},`)
   if (m.basic) props.push(`auth: { username: ${dq(m.basic.username)}, password: ${dq(m.basic.password)} },`)
 
   switch (m.body.kind) {

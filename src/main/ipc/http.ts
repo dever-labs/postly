@@ -7,7 +7,9 @@ import { getValidTokenForConfig, authorizeInline } from '../services/oauth'
 import { getGeneralSettings } from './settings-utils'
 import { recordHistory } from '../services/history'
 import { createDynamicVariables, summarizeResolutions } from '../../shared/variables'
+import { graphqlBody, graphqlVariablesError } from '../../shared/graphql'
 import { variableValues } from '../services/variable-store'
+import { activeEnvironment } from '../services/variable-scopes'
 import { createSubstitution, substituteBody, substituteRecord } from '../services/request-variables'
 import { tlsSelectionFor } from './certificates'
 import { runExtraction, type ExtractRule } from '../../shared/extract'
@@ -151,17 +153,9 @@ export function registerHttpHandlers(): void {
     let abortControllerKey: string | null = null
 
     try {
-      const activeEnv = queryOne<{ id: string; name: string }>(
-        'SELECT id, name FROM environments WHERE is_active = 1 LIMIT 1'
-      )
-      const envVars: Record<string, string> = {}
+      const activeEnv = activeEnvironment()
       if (activeEnv) {
-        for (const v of queryAll<{ key: string; value: string }>(
-          'SELECT key, value FROM env_vars WHERE env_id = ?', [activeEnv.id]
-        )) {
-          envVars[v.key] = v.value
-        }
-        const count = Object.keys(envVars).length
+        const count = Object.keys(activeEnv.values).length
         log('info', `Environment: "${activeEnv.name}" (${count} variable${count !== 1 ? 's' : ''})`)
       } else {
         log('info', 'No active environment')
@@ -174,7 +168,7 @@ export function registerHttpHandlers(): void {
         {
           global: variableValues('global'),
           collection: rootFolder ? variableValues('collection', rootFolder.id) : {},
-          environment: envVars,
+          environment: activeEnv?.values ?? {},
         },
         createDynamicVariables()
       )
@@ -295,19 +289,30 @@ export function registerHttpHandlers(): void {
         }
       }
 
+      const graphql = req.graphql && {
+        query: sub(req.graphql.query),
+        variables: sub(req.graphql.variables ?? ''),
+        operationName: sub(req.graphql.operationName ?? ''),
+      }
       const interpolatedReq: HttpRequest = {
         ...req,
         authType: resolvedAuthType,
         authConfig: resolvedAuthConfig,
         url: sub(req.url),
-        params: req.params ? Object.fromEntries(Object.entries(req.params).map(([k, v]) => [sub(k), sub(v)])) : undefined,
+        params: req.params?.map(([k, v]) => [sub(k), sub(v)]),
         headers: substituteRecord(req.headers, sub),
-        body: substituteBody(req.bodyType, req.body, sub),
+        body: graphql ? graphqlBody(graphql) : substituteBody(req.bodyType, req.body, sub),
       }
 
       const { resolved, unresolved } = summarizeResolutions(resolutions())
       if (resolved) log('info', `Variables: ${resolved}`)
       if (unresolved.length > 0) log('warn', `Unresolved variables left as written: ${unresolved.join(', ')}`)
+
+      const variablesError = graphqlVariablesError(graphql?.variables)
+      if (variablesError) {
+        log('error', `Request not sent: ${variablesError}`)
+        return { error: variablesError, logs }
+      }
 
       const localFiles = collectLocalFilePaths(interpolatedReq)
       if (localFiles.length > 0 && !(await confirmLocalFileReads(localFiles, interpolatedReq.url, event.sender))) {

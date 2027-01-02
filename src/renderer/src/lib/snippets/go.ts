@@ -57,7 +57,8 @@ export function generateGo(req: ExportableRequest, options: SnippetOptions): Gen
     `\treq, err := http.NewRequest(${dq(m.method)}, ${dq(m.url)}, ${body})`,
     '\tif err != nil { panic(err) }',
   ]
-  for (const h of headers) lines.push(`\treq.Header.Set(${dq(h.key)}, ${dq(h.value)})`)
+  const repeated = (key: string) => headers.filter((h) => h.key.toLowerCase() === key.toLowerCase()).length > 1
+  for (const h of headers) lines.push(`\treq.Header.${repeated(h.key) ? 'Add' : 'Set'}(${dq(h.key)}, ${dq(h.value)})`)
   if (m.body.kind === 'form') lines.push('\treq.Header.Set("Content-Type", writer.FormDataContentType())')
   if (m.basic) lines.push(`\treq.SetBasicAuth(${dq(m.basic.username)}, ${dq(m.basic.password)})`)
   lines.push(

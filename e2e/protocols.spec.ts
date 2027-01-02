@@ -93,4 +93,47 @@ test.describe('Protocols', () => {
     await expect(window.getByTestId('response-status')).toContainText('200')
     await expect(window.getByText('Ada').first()).toBeVisible()
   })
+
+  test('variables work outside HTTP, and a missing one is named', async ({ window }) => {
+    const environment = await window.evaluate(async (host) => {
+      const { data } = await window.api.environments.create({ name: 'Protocol variables' }) as { data: { id: string } }
+      await window.api.environments.vars.upsert({ envId: data.id, key: 'WS_HOST', value: host })
+      await window.api.environments.setActive({ id: data.id })
+      return data.id
+    }, new URL(servers.websocket).host)
+    await openRequest(window, 'websocket', { url: `ws://{{WS_HOST}}${new URL(servers.websocket).pathname}` })
+    await window.getByRole('button', { name: 'Connect', exact: true }).click()
+    await expect(window.getByText('Connected', { exact: true })).toBeVisible()
+    await window.getByRole('button', { name: 'Disconnect' }).click()
+
+    await window.getByTestId('url-input').fill('ws://{{WS_MISSING}}/chat')
+    await window.waitForTimeout(200)
+    await window.getByRole('button', { name: 'Connect', exact: true }).click()
+    await expect(window.getByText(/No value for \{\{WS_MISSING\}\}/)).toBeVisible()
+    await window.evaluate((id) => window.api.environments.delete({ id }), environment)
+  })
+
+  test('GraphQL: invalid variables are explained and not sent', async ({ window }) => {
+    await openRequest(window, 'graphql', { url: servers.graphql, bodyContent: '{ user { name } }', protocolConfig: JSON.stringify({ variables: '{"id": 1,}' }) })
+    await expect(window.getByTestId('graphql-variables-error')).toContainText('not valid JSON')
+    await window.getByTestId('url-input').press('Enter')
+    await expect(window.getByTestId('response-status')).toContainText('GraphQL variables are not valid JSON')
+  })
+
+  test('a new request uses the auth of its collection', async ({ window }) => {
+    const name = `Inherit ${Date.now()}`
+    await window.evaluate(async (n) => {
+      const { data } = await window.api.collections.create({ name: `${n} collection` }) as { data: { id: string } }
+      await window.api.collections.update({ id: data.id, authType: 'bearer', authConfig: { token: 't0ken' } })
+      await window.api.requests.create({ folderId: data.id, name: n })
+    }, name)
+    await reloadApp(window)
+    await window.getByText(name, { exact: true }).first().click()
+    await window.getByRole('tab', { name: 'Auth' }).click()
+    await expect(window.getByText(`${name} collection (Bearer Token)`)).toBeVisible()
+    await window.getByTestId('url-input').fill(servers.graphql)
+    await window.getByTestId('url-input').press('Enter')
+    await window.getByRole('tab', { name: /^Console/ }).click()
+    await expect(window.getByText(`Auth: bearer (inherited from folder "${name} collection")`)).toBeVisible()
+  })
 })

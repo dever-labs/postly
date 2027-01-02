@@ -55,8 +55,8 @@ function createFolder(args: FolderCreateArgs) {
     `INSERT INTO folders
       (id, parent_id, name, source, source_meta, integration_id, auth_type, auth_config,
        ssl_verification, hidden, collapsed, sort_order, created_at, updated_at)
-     VALUES (?, ?, ?, ?, NULL, ?, 'none', '{}', 'inherit', 0, 0, 0, ?, ?)`,
-    [id, args.parentId ?? null, args.name, args.source ?? 'local', args.integrationId ?? null, now, now]
+     VALUES (?, ?, ?, ?, NULL, ?, ?, '{}', 'inherit', 0, 0, 0, ?, ?)`,
+    [id, args.parentId ?? null, args.name, args.source ?? 'local', args.integrationId ?? null, args.parentId ? 'inherit' : 'none', now, now]
   )
   return queryOne('SELECT * FROM folders WHERE id = ?', [id])
 }

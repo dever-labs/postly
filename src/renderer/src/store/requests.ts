@@ -1,12 +1,14 @@
 import { create } from 'zustand'
 import type { HistoryEntryDetail, HttpRequest, HttpResponse, Request, KeyValuePair } from '../types'
-import { kvpToRecord, serializeRequest } from '@/lib/normalizers'
+import { serializeRequest } from '@/lib/normalizers'
 import { normalizeNetworkSettings } from '@/lib/networkSettings'
 import { useCollectionsStore } from './collections'
 import { useEnvironmentsStore } from './environments'
 import { useHistoryStore } from './history'
 import { useVariablesStore } from './variables'
 import { EXTRACT_RULES_KEY, parseRules } from '../../../shared/extract'
+import { graphqlBody, type GraphqlRequest } from '../../../shared/graphql'
+import { toHeaderValues, toQueryParams, type HeaderValues, type QueryParams } from '../../../shared/http-fields'
 import { MAX_STREAM_EVENTS, type StreamEvent, type StreamKind } from '../../../shared/stream'
 
 export interface StreamState {
@@ -81,8 +83,9 @@ const MAX_UNDO_STEPS = 50
 export const SCRATCH_PREFIX = 'scratch:'
 export const isScratchId = (id: string | null | undefined): boolean => !!id && id.startsWith(SCRATCH_PREFIX)
 
-const recordToPairs = (rec: Record<string, string> | undefined): KeyValuePair[] =>
-  Object.entries(rec ?? {}).map(([key, value]) => ({ id: crypto.randomUUID(), key, value, enabled: true }))
+const toPairs = (fields: HeaderValues | QueryParams | undefined): KeyValuePair[] =>
+  (Array.isArray(fields) ? fields : Object.entries(fields ?? {})).flatMap(([key, value]) =>
+    [value].flat().map((v) => ({ id: crypto.randomUUID(), key, value: v, enabled: true })))
 
 let draftSaveTimer: ReturnType<typeof setTimeout> | null = null
 let pendingDraftRequest: Request | null = null
@@ -208,8 +211,8 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
       protocol: (r.protocol ?? 'http') as Request['protocol'],
       method: r.method as Request['method'],
       url: r.url,
-      params: recordToPairs(r.params),
-      headers: recordToPairs(r.headers),
+      params: toPairs(r.params),
+      headers: toPairs(r.headers),
       bodyType: r.bodyType ?? 'none',
       bodyContent: r.body ?? '',
       authType: r.authType ?? 'none',
@@ -328,15 +331,12 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
     const pc = editingRequest.protocolConfig ?? {}
     let bodyContent = editingRequest.bodyContent
     let bodyType = editingRequest.bodyType
+    let graphql: GraphqlRequest | undefined
 
     // For GraphQL, build the standard GQL request body
     if (editingRequest.protocol === 'graphql') {
-      const gqlBody: Record<string, unknown> = { query: editingRequest.bodyContent }
-      if (pc.variables) {
-        try { gqlBody.variables = JSON.parse(pc.variables) } catch { gqlBody.variables = {} }
-      }
-      if (pc.operationName) gqlBody.operationName = pc.operationName
-      bodyContent = JSON.stringify(gqlBody)
+      graphql = { query: editingRequest.bodyContent, variables: pc.variables, operationName: pc.operationName }
+      bodyContent = graphqlBody(graphql)
       bodyType = 'raw-json'
     }
 
@@ -344,7 +344,7 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
       requestId,
       method: editingRequest.protocol === 'graphql' ? 'POST' : editingRequest.method,
       url: editingRequest.url,
-      headers: kvpToRecord(editingRequest.headers),
+      headers: toHeaderValues(editingRequest.headers),
       body: bodyType !== 'none' ? bodyContent : undefined,
       bodyType,
       authType: editingRequest.authType,
@@ -353,7 +353,8 @@ export const useRequestsStore = create<RequestsState>((set, get) => ({
       networkSettings: editingRequest.networkSettings,
       folderId: editingRequest.folderId,
     }
-    httpRequest.params = kvpToRecord(editingRequest.params)
+    httpRequest.params = toQueryParams(editingRequest.params)
+    if (graphql) httpRequest.graphql = graphql
     if (resume) httpRequest.headers = { ...httpRequest.headers, 'Last-Event-ID': resume.lastEventId }
     const extractRules = parseRules(pc[EXTRACT_RULES_KEY])
     if (extractRules.length > 0) httpRequest.extractRules = extractRules

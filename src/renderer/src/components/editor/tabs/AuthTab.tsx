@@ -7,9 +7,10 @@ interface AuthTabProps {
   authConfig: Record<string, string>
   onTypeChange: (t: AuthType) => void
   onConfigChange: (c: Record<string, string>) => void
+  inheritedFrom?: string
 }
 
-export const AuthTab = React.memo(function AuthTab({ authType, authConfig, onTypeChange, onConfigChange }: AuthTabProps) {
+export const AuthTab = React.memo(function AuthTab({ authType, authConfig, onTypeChange, onConfigChange, inheritedFrom }: AuthTabProps) {
   return (
     <div className="p-3">
       <AuthEditor
@@ -17,6 +18,7 @@ export const AuthTab = React.memo(function AuthTab({ authType, authConfig, onTyp
         authConfig={authConfig}
         onChange={(t, c) => { onTypeChange(t); onConfigChange(c) }}
         canInherit={true}
+        inheritedFrom={inheritedFrom}
       />
     </div>
   )

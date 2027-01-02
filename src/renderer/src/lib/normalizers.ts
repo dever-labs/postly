@@ -1,4 +1,4 @@
-import type { Folder, KeyValuePair, Request } from '@/types'
+import type { Folder, Request } from '@/types'
 import { normalizeNetworkSettings } from './networkSettings'
 
 export function parseJsonField<T>(value: unknown, fallback: T): T {
@@ -61,15 +61,6 @@ export function normalizeFolder(raw: Record<string, unknown>): Folder {
 
 export const normalizeGroup = normalizeFolder
 export const normalizeCollection = normalizeFolder
-
-export function kvpToRecord(pairs: KeyValuePair[]): Record<string, string> {
-  return pairs
-    .filter((p) => p.enabled && p.key.trim() !== '')
-    .reduce<Record<string, string>>((acc, p) => {
-      acc[p.key] = p.value
-      return acc
-    }, {})
-}
 
 export function serializeRequest(req: Request): Record<string, unknown> {
   return {

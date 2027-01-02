@@ -1,3 +1,4 @@
+import type { HeaderValues } from '../../shared/http-fields'
 import type * as GrpcTypes from '@grpc/grpc-js'
 import type { TlsOptions } from './certificates'
 import fs from 'fs'
@@ -61,7 +62,7 @@ export interface GrpcInvokeParams {
   protoContent: string
   serviceName: string
   methodName: string
-  metadata: Record<string, string>
+  metadata: HeaderValues
   requestBody: string
   useTls: boolean
   /** PEM client certificate and extra CAs; gRPC cannot use PFX. */
@@ -124,7 +125,7 @@ export async function invokeGrpc(params: GrpcInvokeParams): Promise<{
 
     const meta = new grpc.Metadata()
     for (const [k, v] of Object.entries(params.metadata)) {
-      meta.add(k, v)
+      for (const value of [v].flat()) meta.add(k, value)
     }
 
     let requestData: Record<string, unknown> = {}

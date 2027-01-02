@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { ChevronRight, FolderOpen, Folder, HardDrive, GitFork, GitBranch, Box } from 'lucide-react'
 import type { AuthType, Folder as FolderType, NetworkSettings, SslVerification } from '@/types'
+import { useInheritedAuth } from '@/components/editor/useInheritedAuth'
 import { AuthEditor } from '@/components/editor/AuthEditor'
 import { SslEditor } from '@/components/editor/SslEditor'
 import { NetworkEditor } from '@/components/editor/NetworkEditor'
@@ -107,6 +108,7 @@ export function GroupEditor({ folderId }: Props) {
   }
 
   const collection = findRootCollection(folder, folders)
+  const inheritedAuthFrom = useInheritedAuth(folder?.parentId)
   const integration = collection?.integrationId ? integrations.find((item) => item.id === collection.integrationId) : null
 
   useEffect(() => {
@@ -161,13 +163,6 @@ export function GroupEditor({ folderId }: Props) {
 
   if (!folder) {
     return <div className="flex h-full items-center justify-center text-sm text-th-text-subtle">Folder not found</div>
-  }
-
-  let inheritedAuthFrom: string | undefined
-  if (collection && collection.authType !== 'none' && collection.authType !== 'inherit') {
-    inheritedAuthFrom = collection.name
-  } else if (integration?.hasToken) {
-    inheritedAuthFrom = integration.name
   }
 
   const discard = async () => {

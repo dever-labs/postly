@@ -1,6 +1,9 @@
 /** Request signing and credential placement for API key, Digest and AWS Signature V4 authentication. */
 import crypto from 'crypto'
 
+import type { HeaderValues } from '../../shared/http-fields'
+
+/** Headers added by an auth scheme. */
 export type Headers = Record<string, string>
 
 /** Shows enough of an identifier to recognise it without exposing it. */
@@ -8,9 +11,9 @@ export const maskTail = (value: string): string => (value.length <= 8 ? '••�
 
 // ── API key ───────────────────────────────────────────────────────────────────
 
-export interface ApiKeyResult { url: string; headers: Headers; description: string }
+export interface ApiKeyResult { url: string; headers: HeaderValues; description: string }
 
-export function applyApiKey(url: string, headers: Headers, config: Record<string, string>): ApiKeyResult | null {
+export function applyApiKey(url: string, headers: HeaderValues, config: Record<string, string>): ApiKeyResult | null {
   const name = (config.key ?? '').trim()
   const value = config.value ?? ''
   if (!name || !value) return null
@@ -146,7 +149,7 @@ function canonicalQuery(search: URLSearchParams): string {
 export function signAwsV4(opts: {
   method: string
   url: string
-  headers: Headers
+  headers: HeaderValues
   body: string | Buffer | null | undefined
   config: SigV4Config
   now?: Date
