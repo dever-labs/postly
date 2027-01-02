@@ -5,16 +5,10 @@ import { parseProxySettings, toPublicProxySettings } from '../services/proxy'
 
 const DEFAULTS = {
   general: { theme: 'dark', defaultTimeout: 30000, followRedirects: true, sslVerification: true, autoUpdate: true, historyEnabled: true, historyLimit: 500, cookiesEnabled: true },
-  backstage: { baseUrl: '', token: '', autoSync: false },
-  github: { token: '', orgs: [] as string[] },
-  gitlab: { baseUrl: 'https://gitlab.com', token: '', groups: [] as string[] },
   ai: { provider: 'openai', apiKey: '', model: '' }
 }
 
 const SECRET_FIELDS: Record<string, string[]> = {
-  backstage: ['token'],
-  github: ['token', 'clientSecret'],
-  gitlab: ['token'],
   ai: ['apiKey'],
 }
 
@@ -90,9 +84,6 @@ export function registerSettingsHandlers(): void {
       return {
         data: {
           general: { ...DEFAULTS.general, ...(parsed['general'] as object ?? {}) },
-          backstage: { ...DEFAULTS.backstage, ...(parsed['backstage'] as object ?? {}) },
-          github: { ...DEFAULTS.github, ...(parsed['github'] as object ?? {}) },
-          gitlab: { ...DEFAULTS.gitlab, ...(parsed['gitlab'] as object ?? {}) },
           ai: { ...DEFAULTS.ai, ...(parsed['ai'] as object ?? {}) }
         }
       }
