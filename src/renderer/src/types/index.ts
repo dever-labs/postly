@@ -210,38 +210,6 @@ export interface HttpResponse {
   receivedAt?: number
 }
 
-export interface BackstageSettings {
-  baseUrl: string
-  token: string
-  hasToken?: boolean
-  autoSync: boolean
-  authProvider?: 'token' | 'guest' | 'gitlab' | 'github' | 'google' | 'oauth'
-  connectedUser?: { name: string; email?: string; picture?: string }
-  sslVerification?: boolean
-}
-
-export interface GitHubSettings {
-  baseUrl: string
-  clientId: string
-  clientSecret: string
-  token: string
-  hasClientSecret?: boolean
-  hasToken?: boolean
-  connectedUser?: { login: string; name: string; avatarUrl: string }
-  repo: string
-  orgs: string[]
-}
-
-export interface GitLabSettings {
-  baseUrl: string
-  clientId: string
-  token: string
-  hasToken?: boolean
-  connectedUser?: { username: string; name: string; avatarUrl: string }
-  repo: string
-  groups: string[]
-}
-
 export interface HistoryEntrySummary {
   id: string
   createdAt: number
@@ -293,18 +261,4 @@ export interface AiSettings {
   model: string
   /** Empty for the provider itself. */
   baseUrl?: string
-}
-
-export interface ScmCommitPayload {
-  requestId: string
-  source: 'github' | 'gitlab'
-  commitMessage: string
-  branch: string
-  content: string
-}
-
-export interface DiffResult {
-  localContent: string
-  remoteContent: string
-  hasChanges: boolean
 }

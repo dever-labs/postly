@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, nativeImage, ipcMain, dialog } from 'electron'
+import { app, BrowserWindow, Menu, nativeImage, ipcMain, dialog, screen } from 'electron'
 import { join } from 'path'
 import { pathToFileURL } from 'url'
 import { platform } from 'process'
@@ -8,6 +8,7 @@ import { setUpdaterWindow, initUpdater, checkForUpdates, applyFeedUrl, getEnterp
 import { getGeneralSettings } from './ipc/settings-utils'
 import { SECURE_WEB_PREFERENCES, lockDownWindow } from './security'
 import { focusMainWindow, queueDeepLink, registerDeepLinkHandlers, registerProtocolClient } from './deep-links'
+import { MIN_SIZE, readWindowState, rememberWindowState } from './services/window-state'
 import { findDeepLinkInArgv } from './services/deep-link'
 
 const userDataOverride = process.env['POSTLY_USER_DATA_DIR']
@@ -40,11 +41,13 @@ function createWindow(): BrowserWindow {
   const iconFile = platform === 'win32' ? 'icon.ico' : 'icon.png'
   const icon = nativeImage.createFromPath(join(__dirname, '../../resources', iconFile))
 
+  const stateFile = join(app.getPath('userData'), 'window-state.json')
+  const state = readWindowState(stateFile, [screen.getPrimaryDisplay(), ...screen.getAllDisplays()].map((d) => d.workArea))
+
   const win = new BrowserWindow({
-    width: 1280,
-    height: 800,
-    minWidth: 900,
-    minHeight: 600,
+    ...state.bounds,
+    minWidth: MIN_SIZE.width,
+    minHeight: MIN_SIZE.height,
     backgroundColor: '#030712',
     titleBarStyle: platform === 'darwin' ? 'hiddenInset' : 'hidden',
     icon,
@@ -56,6 +59,9 @@ function createWindow(): BrowserWindow {
       disableBlinkFeatures: 'Auxclick'
     }
   })
+
+  if (state.maximized) win.maximize()
+  rememberWindowState(win, stateFile)
 
   const appUrl = app.isPackaged
     ? pathToFileURL(join(__dirname, '../renderer/index.html')).href
@@ -80,7 +86,8 @@ void preloadSqlJs().catch(() => {})
 
 app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return
-  Menu.setApplicationMenu(null)
+  // macOS needs the menu for quitting, hiding, and copy and paste in text fields
+  Menu.setApplicationMenu(platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null)
 
   // Register a readiness gate BEFORE window creation so the renderer can call
   // waitForReady() as soon as it boots. The promise resolves once initDatabase()

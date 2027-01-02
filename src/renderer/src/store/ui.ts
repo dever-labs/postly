@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import { applyTheme, onOsThemeChange, resolveTheme, saveThemePreference, storedThemePreference, type Theme, type ThemePreference } from '../lib/theme'
+import { applyZoom, saveEditorFontSize, storedEditorFontSize, storedZoom, zoomStep } from '../lib/textSize'
 import type { CollectionSource } from '../types'
 
 function loadCollapsedSources(): Set<CollectionSource> {
@@ -59,6 +60,9 @@ interface UIState {
   /** Selected tab in the request editor. */
   editorTab: string
   setEditorTab: (tab: string) => void
+  /** Size of the whole window in percent. */
+  zoom: number
+  editorFontSize: number
   settingsOpen: boolean
   settingsTab: string
   sidebarTab: 'apis' | 'environments' | 'history'
@@ -76,6 +80,10 @@ interface UIState {
   selectedItem: { type: 'collection' | 'group' | 'ai-collection' | 'ai-group' | 'ai-request' | 'add-integration' | 'edit-integration' | 'export-page' | 'import-page' | 'git-source'; id: string } | null
   toggleTheme: () => void
   setTheme: (preference: ThemePreference) => void
+  setZoom: (percent: number) => void
+  /** One level up or down, or back to normal for 0. */
+  stepZoom: (direction: 1 | -1 | 0) => void
+  setEditorFontSize: (size: number) => void
   openSettings: (tab?: string) => void
   closeSettings: () => void
   setSidebarTab: (tab: 'apis' | 'environments' | 'history') => void
@@ -104,6 +112,8 @@ export const useUIStore = create<UIState>((set, get) => ({
   themePreference: storedThemePreference(),
   editorTab: 'params',
   setEditorTab: (editorTab) => set({ editorTab }),
+  zoom: storedZoom(),
+  editorFontSize: storedEditorFontSize(),
   settingsOpen: false,
   settingsTab: 'general',
   sidebarTab: 'apis',
@@ -127,6 +137,10 @@ export const useUIStore = create<UIState>((set, get) => ({
     saveThemePreference(preference)
     set({ theme: applyTheme(preference), themePreference: preference })
   },
+
+  setZoom: (percent) => { applyZoom(percent); set({ zoom: percent }) },
+  stepZoom: (direction) => get().setZoom(zoomStep(get().zoom, direction)),
+  setEditorFontSize: (size) => { saveEditorFontSize(size); set({ editorFontSize: size }) },
 
   openSettings: (tab = 'general') => set({ settingsOpen: true, settingsTab: tab }),
   closeSettings: () => set({ settingsOpen: false }),

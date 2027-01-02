@@ -8,6 +8,12 @@ export function getRootCollection(folderId: string, folders: Folder[]): Folder |
   return current
 }
 
+/** The git collection a folder is in, or null when its changes do not go through a commit. */
+export function getGitCollection(folderId: string, folders: Folder[]): Folder | null {
+  const collection = getRootCollection(folderId, folders)
+  return collection && ['git', 'github', 'gitlab'].includes(collection.source) ? collection : null
+}
+
 export function subtreeMatches(folder: Folder, folders: Folder[], requests: Request[], query: string): boolean {
   const q = query.trim().toLowerCase()
   if (!q) return true

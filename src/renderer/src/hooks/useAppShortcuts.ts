@@ -75,6 +75,10 @@ export function useAppShortcuts(): void {
   useShortcut('next-request', () => stepRequest(1))
   useShortcut('toggle-sidebar', () => { useUIStore.getState().toggleSidebar(); return true })
 
+  useShortcut('zoom-in', () => { useUIStore.getState().stepZoom(1); return true })
+  useShortcut('zoom-out', () => { useUIStore.getState().stepZoom(-1); return true })
+  useShortcut('zoom-reset', () => { useUIStore.getState().stepZoom(0); return true })
+
   useShortcut('settings', () => { useUIStore.getState().openSettings(); return true })
 
   useShortcut('focus-search', () => {

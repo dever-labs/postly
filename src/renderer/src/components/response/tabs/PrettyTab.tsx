@@ -23,6 +23,7 @@ interface PrettyTabProps {
 export function PrettyTab({ body, contentType, children }: PrettyTabProps) {
   const language = getLanguage(contentType)
   const value = useMemo(() => prettyBody(body, contentType), [body, contentType])
+  const fontSize = useUIStore((s) => s.editorFontSize)
   const theme = useUIStore((s) => s.theme)
 
   const editorRef = useRef<editor.IStandaloneCodeEditor | null>(null)
@@ -55,7 +56,7 @@ export function PrettyTab({ body, contentType, children }: PrettyTabProps) {
           options={{
             readOnly: true,
             minimap: { enabled: false },
-            fontSize: 12,
+            fontSize,
             lineNumbers: 'off',
             scrollBeyondLastLine: false,
             wordWrap: 'on',

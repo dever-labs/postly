@@ -1,7 +1,8 @@
 import { buildCurl, parseCurl, type CurlExport, type ParsedCurl } from '@/lib/curl'
 import { generateSnippet, type SnippetLanguage } from '@/lib/snippets'
 import type { GeneratedSnippet } from '@/lib/snippets/model'
-import { createRequestInContext } from '@/lib/requestActions'
+import { commitNewRequest, createRequestInContext } from '@/lib/requestActions'
+import { getGitCollection } from '@/lib/folder-tree'
 import { mergeScopedVars, rootCollectionId } from '@/lib/variableScopes'
 import { useCollectionsStore } from '@/store/collections'
 import { useEnvironmentsStore } from '@/store/environments'
@@ -53,10 +54,15 @@ export function importCurlIntoActive(text: string): boolean {
 export async function importCurlAsNewRequest(text: string): Promise<boolean> {
   const parsed = parseCurl(text)
   if (!parsed) return false
-  const created = await createRequestInContext()
+  const created = await createRequestInContext({ commit: false })
   if (!created) return false
   applyToActive(parsed)
   report(parsed)
+  if (getGitCollection(created.folderId, useCollectionsStore.getState().folders)) {
+    // Only saved contents are committed
+    await useRequestsStore.getState().saveRequest()
+    commitNewRequest(created)
+  }
   return true
 }
 

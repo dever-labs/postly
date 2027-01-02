@@ -36,6 +36,13 @@ describe('migrations', () => {
     expect(() => { for (const m of migrations) db.run(m) }).not.toThrow()
   })
 
+  it('removes sign-ins nothing uses any more, and keeps other settings', () => {
+    const db = freshDb()
+    for (const key of ['backstage', 'github', 'gitlab', 'ai', 'general']) db.run('INSERT INTO settings (key, value) VALUES (?, ?)', [key, '{"token":"t"}'])
+    for (const m of migrations) db.run(m)
+    expect(db.exec('SELECT key FROM settings ORDER BY key')[0].values.flat()).toEqual(['ai', 'general'])
+  })
+
   it('applies defaults to new folders and requests', () => {
     const db = freshDb()
     db.run("INSERT INTO folders (id, name, created_at, updated_at) VALUES ('f1', 'Root', 1, 1)")

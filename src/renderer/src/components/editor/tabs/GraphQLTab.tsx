@@ -112,6 +112,7 @@ export function GraphQLTab({
   onVariablesChange,
   onOperationNameChange,
 }: GraphQLTabProps) {
+  const fontSize = useUIStore((s) => s.editorFontSize)
   const theme = useUIStore((s) => s.theme)
   const [activeTab, setActiveTab] = useState<'query' | 'schema'>('query')
   const monaco = useMonaco()
@@ -169,7 +170,7 @@ export function GraphQLTab({
 
   const monacoOptions = {
     minimap: { enabled: false },
-    fontSize: 12,
+    fontSize,
     lineNumbers: 'off' as const,
     scrollBeyondLastLine: false,
     wordWrap: 'on' as const,
