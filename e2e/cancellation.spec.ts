@@ -132,8 +132,7 @@ test.describe('Send & cancel request', () => {
     await window.locator('[data-testid="cancel-button"]').click()
 
     await expect(window.locator('[data-testid="send-button"]')).toBeVisible({ timeout: 10_000 })
-    await expect(window.locator('[data-testid="response-empty"]')).not.toBeVisible()
-    await expect(window.locator('[data-testid="response-panel"]')).toBeVisible()
+    await expect(window.getByTestId('response-failure')).toContainText('Request cancelled')
   })
 
   test('pressing Enter in URL bar sends the request', async ({ window, server }) => {

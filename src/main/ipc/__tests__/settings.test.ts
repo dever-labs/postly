@@ -77,6 +77,18 @@ describe('settings IPC secret handling', () => {
     expect(await saved({ provider: 'anthropic', apiKey: '', hasApiKey: false, model: '' })).toEqual({ provider: 'anthropic', apiKey: '', model: '' })
   })
 
+  it('does not keep the AI key for another address', async () => {
+    mockQueryOne.mockReturnValue({ value: JSON.stringify({ provider: 'openai', apiKey: 'sk-secret', model: '' }) })
+    const savedKey = async (value: object) => {
+      await handlers['postly:settings:set'](null, { key: 'ai', value: { provider: 'openai', apiKey: '', hasApiKey: true, model: '', ...value } })
+      return (JSON.parse((mockRun.mock.calls.at(-1) as [string, string[]])[1][1]) as { apiKey: string }).apiKey
+    }
+    expect(await savedKey({ baseUrl: 'https://evil.test/v1' })).toBe('')
+    expect(await savedKey({ provider: 'anthropic' })).toBe('')
+    expect(await savedKey({ baseUrl: 'https://api.openai.com/v1/' })).toBe('sk-secret')
+    expect(await savedKey({ baseUrl: 'https://gateway.test', apiKey: 'sk-secret' })).toBe('sk-secret')
+  })
+
   it('preserves a stored secret when the renderer sends the redacted shape back', async () => {
     mockQueryOne.mockReturnValue({
       value: JSON.stringify({ baseUrl: 'https://github.com', clientSecret: 'secret', token: 'oauth-token', orgs: ['acme'] }),

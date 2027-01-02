@@ -1,4 +1,5 @@
 import { registerCollectionHandlers } from './collections'
+import { registerDuplicateHandlers } from './duplicate'
 import { registerRequestHandlers } from './requests'
 import { registerHttpHandlers } from './http'
 import { registerResponseHandlers } from './response'
@@ -31,6 +32,7 @@ export function registerAllIpcHandlers(): void {
   installIpcSenderGuard()
   registerCollectionHandlers()
   registerRequestHandlers()
+  registerDuplicateHandlers()
   registerHttpHandlers()
   registerResponseHandlers()
   registerOAuthHandlers()

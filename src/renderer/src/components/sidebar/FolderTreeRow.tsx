@@ -1,5 +1,5 @@
 import * as Collapsible from '@radix-ui/react-collapsible'
-import { ChevronDown, ChevronRight, EyeOff, FolderOpen, FolderPlus, GripVertical, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, EyeOff, FolderOpen, FolderPlus, GripVertical, MoreHorizontal, Pencil, Plus, Trash2 } from 'lucide-react'
 import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { Folder, Request } from '@/types'
@@ -11,6 +11,7 @@ import { useTreeItem } from '@/components/ui/Tree'
 import { useCollectionsStore } from '@/store/collections'
 import { useRequestsStore } from '@/store/requests'
 import { useUIStore } from '@/store/ui'
+import { canDuplicateInside, duplicateFolder } from '@/lib/duplicateActions'
 import { cn } from '@/lib/utils'
 import { InlineInput } from '@/components/sidebar/InlineInput'
 import { subtreeMatches } from '@/lib/folder-tree'
@@ -181,6 +182,9 @@ export function FolderTreeRow({
                 <MenuItem icon={<Plus className="h-3.5 w-3.5" />} onClick={() => { onMenuClose(); onAddRequest(folder) }}>Add request</MenuItem>
                 <MenuItem icon={<FolderPlus className="h-3.5 w-3.5" />} onClick={() => { onMenuClose(); onAddFolderStart(folder.id) }}>Add folder</MenuItem>
                 <MenuItem icon={<Pencil className="h-3.5 w-3.5" />} onClick={() => { onMenuClose(); onRenameStart(folder.id) }}>Rename</MenuItem>
+                {(isRoot || canDuplicateInside(folder.id)) && (
+                  <MenuItem icon={<Copy className="h-3.5 w-3.5" />} onClick={() => { onMenuClose(); void duplicateFolder(folder.id).then((copyId) => { if (copyId) onRenameStart(copyId) }) }}>Duplicate</MenuItem>
+                )}
                 <MenuItem danger icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => { onMenuClose(); onDeleteFolder(folder) }}>Delete</MenuItem>
               </RowMenu>
             )}

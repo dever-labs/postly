@@ -117,7 +117,7 @@ test.describe('Protocols', () => {
     await openRequest(window, 'graphql', { url: servers.graphql, bodyContent: '{ user { name } }', protocolConfig: JSON.stringify({ variables: '{"id": 1,}' }) })
     await expect(window.getByTestId('graphql-variables-error')).toContainText('not valid JSON')
     await window.getByTestId('url-input').press('Enter')
-    await expect(window.getByTestId('response-status')).toContainText('GraphQL variables are not valid JSON')
+    await expect(window.getByTestId('response-failure')).toContainText('GraphQL variables are not valid JSON')
   })
 
   test('a new request uses the auth of its collection', async ({ window }) => {

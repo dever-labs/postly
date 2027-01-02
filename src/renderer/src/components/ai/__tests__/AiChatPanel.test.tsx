@@ -5,7 +5,6 @@ import React from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AiChatPanel } from '../AiChatPanel'
 import { useCollectionsStore } from '@/store/collections'
-import { useSettingsStore } from '@/store/settings'
 import { useUIStore } from '@/store/ui'
 import type { Folder, Request } from '@/types'
 
@@ -92,7 +91,6 @@ describe('AiChatPanel', () => {
       deleteRequest: vi.fn(async () => true),
       load: vi.fn(async () => undefined),
     })
-    useSettingsStore.setState({ ai: { provider: 'openai', apiKey: '', model: '' } })
     useUIStore.setState({ pendingGitAction: null })
   })
 
