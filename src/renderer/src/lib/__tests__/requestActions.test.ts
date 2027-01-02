@@ -6,7 +6,7 @@ vi.mock('@/store/collections', () => ({ useCollectionsStore: { getState: () => s
 
 import { createRequestInContext } from '../requestActions'
 
-const ui = { selectedItem: null, addToast: vi.fn(), setSidebarTab: vi.fn(), clearSelectedItem: vi.fn() }
+const ui = { selectedItem: null, addToast: vi.fn(), openGitAction: vi.fn(), setSidebarTab: vi.fn(), clearSelectedItem: vi.fn() }
 const setActiveRequest = vi.fn()
 const store = {
   folders: [] as { id: string; source: string; parentId?: string }[],
@@ -32,6 +32,17 @@ describe('createRequestInContext', () => {
     store.folders = [{ id: 'catalog', source: 'backstage' }, { id: 'mine', source: 'local' }]
     expect(await createRequestInContext()).toMatchObject({ folderId: 'mine' })
     expect(store.createRootFolder).not.toHaveBeenCalled()
+  })
+
+  it('asks to commit in a git collection, unless the caller does that later', async () => {
+    store.folders = [{ id: 'repo', source: 'git' }]
+    await createRequestInContext()
+    expect(ui.openGitAction).toHaveBeenCalledWith(expect.objectContaining({ type: 'push', collectionId: 'repo' }))
+    ui.openGitAction.mockClear()
+    await createRequestInContext({ commit: false })
+    store.folders = [{ id: 'mine', source: 'local' }]
+    await createRequestInContext()
+    expect(ui.openGitAction).not.toHaveBeenCalled()
   })
 
   it('says so when no collection could be created', async () => {

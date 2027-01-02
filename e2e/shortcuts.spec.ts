@@ -1,15 +1,7 @@
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
-import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
 import { SHORTCUTS } from '../src/renderer/src/lib/shortcuts'
-
-async function getUnsavedCount(window: Page): Promise<number> {
-  const badge = window.getByTestId('working-set-unsaved')
-  if ((await badge.count()) === 0) return 0
-  const text = await badge.textContent()
-  return Number.parseInt(text?.split(' ')[0] ?? '0', 10)
-}
 
 test.describe('Keyboard shortcuts', () => {
   let server: http.Server
@@ -52,7 +44,6 @@ test.describe('Keyboard shortcuts', () => {
     await window.getByText(reqName).first().click()
     const urlInput = window.getByTestId('url-input')
     await urlInput.waitFor({ state: 'visible' })
-    const unsavedBefore = await getUnsavedCount(window)
 
     // Ctrl+Enter sends (from the URL bar, with freshly typed text)
     await urlInput.fill(`${base}/fast`)
@@ -66,10 +57,11 @@ test.describe('Keyboard shortcuts', () => {
     await window.keyboard.press('Escape')
     await expect(window.getByTestId('send-button')).toBeVisible({ timeout: 10_000 })
 
-    // Ctrl+S saves: the unsaved marker disappears from the working set
-    await expect.poll(() => getUnsavedCount(window)).toBe(unsavedBefore + 1)
+    // Ctrl+S saves. Only this request counts: others may have unsaved changes left from earlier tests
+    const discard = window.getByTestId('request-discard-button')
+    await expect(discard).toBeVisible()
     await window.keyboard.press('Control+s')
-    await expect.poll(() => getUnsavedCount(window)).toBe(unsavedBefore)
+    await expect(discard).toHaveCount(0)
 
     // Ctrl+N creates and opens a new request next to this one
     await window.keyboard.press('Control+n')
