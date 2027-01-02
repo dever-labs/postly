@@ -1,19 +1,6 @@
 import { create } from 'zustand'
+import { applyTheme, onOsThemeChange, resolveTheme, saveThemePreference, storedThemePreference, type Theme, type ThemePreference } from '../lib/theme'
 import type { CollectionSource } from '../types'
-
-export type Theme = 'dark' | 'light'
-
-function applyThemeClass(theme: Theme) {
-  if (theme === 'light') {
-    document.documentElement.classList.add('light')
-  } else {
-    document.documentElement.classList.remove('light')
-  }
-  window.api.window.setTheme(theme)
-}
-
-const storedTheme = localStorage.getItem('postly-theme') as Theme | null
-const initialTheme: Theme = storedTheme === 'light' ? 'light' : 'dark'
 
 function loadCollapsedSources(): Set<CollectionSource> {
   try {
@@ -40,7 +27,9 @@ export type GitPendingAction =
   | { type: 'delete-collection'; collectionId: string; title: string; subtitle?: string; onCancel?: () => void | Promise<void> }
 
 interface UIState {
+  /** The theme on screen. */
   theme: Theme
+  themePreference: ThemePreference
   settingsOpen: boolean
   settingsTab: string
   sidebarTab: 'apis' | 'environments' | 'history'
@@ -55,7 +44,7 @@ interface UIState {
   dirtyEditors: Set<string>
   selectedItem: { type: 'collection' | 'group' | 'ai-collection' | 'ai-group' | 'ai-request' | 'add-integration' | 'edit-integration' | 'export-page' | 'import-page' | 'git-source'; id: string } | null
   toggleTheme: () => void
-  setTheme: (theme: Theme) => void
+  setTheme: (preference: ThemePreference) => void
   openSettings: (tab?: string) => void
   closeSettings: () => void
   setSidebarTab: (tab: 'apis' | 'environments' | 'history') => void
@@ -76,7 +65,8 @@ interface UIState {
 }
 
 export const useUIStore = create<UIState>((set, get) => ({
-  theme: initialTheme,
+  theme: resolveTheme(storedThemePreference()),
+  themePreference: storedThemePreference(),
   settingsOpen: false,
   settingsTab: 'general',
   sidebarTab: 'apis',
@@ -92,16 +82,12 @@ export const useUIStore = create<UIState>((set, get) => ({
   selectedItem: null,
 
   toggleTheme: () => {
-    const next: Theme = get().theme === 'dark' ? 'light' : 'dark'
-    localStorage.setItem('postly-theme', next)
-    applyThemeClass(next)
-    set({ theme: next })
+    get().setTheme(get().theme === 'dark' ? 'light' : 'dark')
   },
 
-  setTheme: (theme: Theme) => {
-    localStorage.setItem('postly-theme', theme)
-    applyThemeClass(theme)
-    set({ theme })
+  setTheme: (preference: ThemePreference) => {
+    saveThemePreference(preference)
+    set({ theme: applyTheme(preference), themePreference: preference })
   },
 
   openSettings: (tab = 'general') => set({ settingsOpen: true, settingsTab: tab }),
@@ -170,3 +156,8 @@ export const useUIStore = create<UIState>((set, get) => ({
   selectItem:(type: 'collection' | 'group' | 'ai-collection' | 'ai-group' | 'ai-request' | 'add-integration' | 'edit-integration' | 'export-page' | 'import-page' | 'git-source', id: string) => set({ selectedItem: { type, id } }),
   clearSelectedItem: () => set({ selectedItem: null }),
 }))
+
+onOsThemeChange(() => {
+  const { themePreference } = useUIStore.getState()
+  if (themePreference === 'system') useUIStore.setState({ theme: applyTheme(themePreference) })
+})
