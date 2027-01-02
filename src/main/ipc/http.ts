@@ -342,7 +342,7 @@ export function registerHttpHandlers(): void {
       }
       const extracted = extractFromResponse(req.extractRules, response, activeEnv?.id ?? null, rootFolder?.id ?? null, log)
       const bodyId = raw ? storeResponseBody({ raw, headers: response.headers, url: finalUrl ?? req.url }) : undefined
-      return { data: { ...response, bodyId, logs, extracted } }
+      return { data: { ...response, bodyId, logs, extracted, ...(unresolved.length > 0 && { unresolved }) } }
     } catch (err) {
       log('error', `Unexpected error: ${String(err)}`)
       return { error: String(err), logs }

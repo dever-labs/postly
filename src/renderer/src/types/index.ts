@@ -200,6 +200,8 @@ export interface HttpResponse {
   bodyTooLarge?: boolean
   /** Variables written by Extract rules, so stores can refresh. */
   extracted?: { variable: string; scope: 'environment' | 'collection' }[]
+  /** {{Variables}} in the request that had no value. */
+  unresolved?: string[]
   /** When the response arrived (epoch ms); set by the renderer. */
   receivedAt?: number
 }

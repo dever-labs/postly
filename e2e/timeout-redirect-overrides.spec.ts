@@ -75,8 +75,7 @@ test.describe('Timeout & redirect overrides', () => {
     await expect(window.getByTestId('timeout-inherited')).toContainText(`150 ms from collection "${colName}"`)
     await window.getByText(reqName).first().click()
     await sendSlow()
-    await expect(window.getByTestId('response-status')).toContainText('timeout of 150ms exceeded', { timeout: 10_000 })
-    await window.getByRole('tab', { name: /Console/ }).click()
+    await expect(window.getByTestId('response-failure')).toContainText('timeout of 150ms exceeded', { timeout: 10_000 })
     await expect(window.getByText(`Timeout: 150ms (collection "${colName}")`)).toBeVisible()
 
     // The folder overrides the collection
@@ -99,8 +98,7 @@ test.describe('Timeout & redirect overrides', () => {
     await requestEditor.getByTestId('timeout-mode-custom').click()
     await requestEditor.getByTestId('timeout-value').fill('0.1')
     await window.getByTestId('send-button').click()
-    await expect(window.getByTestId('response-status')).toContainText('timeout of 100ms exceeded', { timeout: 10_000 })
-    await window.getByRole('tab', { name: /Console/ }).click()
+    await expect(window.getByTestId('response-failure')).toContainText('timeout of 100ms exceeded', { timeout: 10_000 })
     await expect(window.getByText('Timeout: 100ms (request)')).toBeVisible()
   })
 

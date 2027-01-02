@@ -2,6 +2,7 @@ import { SendHorizonal } from 'lucide-react'
 import React, { Suspense, lazy } from 'react'
 import { ResponseStatus } from '@/components/response/ResponseStatus'
 import { ResponseActions } from '@/components/response/ResponseActions'
+import { FailureView } from '@/components/response/FailureView'
 import { ResponseNotice } from '@/components/response/ResponseNotice'
 import { RawTab } from '@/components/response/tabs/RawTab'
 import { PreviewTab } from '@/components/response/tabs/PreviewTab'
@@ -42,6 +43,8 @@ export function ResponseViewer() {
       </div>
     )
   }
+
+  if (response.status === 0 && !stream) return <FailureView response={response} />
 
   const contentType = response.headers['content-type'] ?? response.headers['Content-Type'] ?? ''
   const logs = response.logs ?? []
