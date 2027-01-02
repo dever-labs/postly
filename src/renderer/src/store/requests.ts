@@ -102,6 +102,9 @@ interface RequestsState {
   /** Selected tab in the response pane. */
   responseTab: string
   setResponseTab: (tab: string) => void
+  /** JSON path that filters the response, per request. Kept while the app is open. */
+  responseFilters: Record<string, string>
+  setResponseFilter: (filter: string) => void
   /** Re-sends the request with Last-Event-ID so the server can continue after the last received event. */
   resumeStream: () => void
   setActiveRequest: (request: Request) => void
@@ -225,6 +228,9 @@ export const useRequestsStore = create<RequestsState>((set, get) => {
   isLoading: false,
   stream: null,
   responseTab: 'pretty',
+  responseFilters: {},
+
+  setResponseFilter: (filter) => set((s) => (s.activeRequestId ? { responseFilters: { ...s.responseFilters, [s.activeRequestId]: filter } } : s)),
 
   setResponseTab: (tab: string) => {
     if (tab !== 'stream') lastTab = tab

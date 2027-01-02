@@ -17,6 +17,7 @@ vi.mock('@/store/requests', async () => {
     stream: null,
     resumeStream: mocks.resumeStream,
     activeRequestId: null as string | null,
+    responseFilters: {},
   }))
   return { useRequestsStore }
 })

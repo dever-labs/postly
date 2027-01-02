@@ -57,6 +57,9 @@ interface UIState {
   /** The theme on screen. */
   theme: Theme
   themePreference: ThemePreference
+  /** Selected tab in the request editor. */
+  editorTab: string
+  setEditorTab: (tab: string) => void
   /** Size of the whole window in percent. */
   zoom: number
   editorFontSize: number
@@ -107,6 +110,8 @@ interface UIState {
 export const useUIStore = create<UIState>((set, get) => ({
   theme: resolveTheme(storedThemePreference()),
   themePreference: storedThemePreference(),
+  editorTab: 'params',
+  setEditorTab: (editorTab) => set({ editorTab }),
   zoom: storedZoom(),
   editorFontSize: storedEditorFontSize(),
   settingsOpen: false,

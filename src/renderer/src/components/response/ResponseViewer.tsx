@@ -3,6 +3,7 @@ import React, { Suspense, lazy } from 'react'
 import { ResponseStatus } from '@/components/response/ResponseStatus'
 import { ResponseActions } from '@/components/response/ResponseActions'
 import { FailureView } from '@/components/response/FailureView'
+import { JsonFilter } from '@/components/response/JsonFilter'
 import { ResponseNotice } from '@/components/response/ResponseNotice'
 import { RawTab } from '@/components/response/tabs/RawTab'
 import { PreviewTab } from '@/components/response/tabs/PreviewTab'
@@ -11,7 +12,8 @@ import { StreamTab } from '@/components/response/tabs/StreamTab'
 import { ConsoleTab } from '@/components/response/tabs/ConsoleTab'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs'
 import { useRequestsStore } from '@/store/requests'
-import { prettyBody } from '@/lib/responseBody'
+import { useJsonFilter } from '@/hooks/useJsonFilter'
+import { isJsonType, prettyBody } from '@/lib/responseBody'
 import { cn } from '@/lib/utils'
 
 // Monaco-backed tab is loaded on demand so the editor bundle stays out of startup.
@@ -25,6 +27,8 @@ export function ResponseViewer() {
   const selectedTab = useRequestsStore((state) => state.responseTab)
   const setTab = useRequestsStore((state) => state.setResponseTab)
   const tab = selectedTab === 'stream' && !stream ? 'pretty' : selectedTab
+  const contentType = response?.headers['content-type'] ?? response?.headers['Content-Type'] ?? ''
+  const json = useJsonFilter(response?.body ?? '', contentType)
 
   if (isLoading && !stream) {
     return (
@@ -46,7 +50,6 @@ export function ResponseViewer() {
 
   if (response.status === 0 && !stream) return <FailureView response={response} />
 
-  const contentType = response.headers['content-type'] ?? response.headers['Content-Type'] ?? ''
   const logs = response.logs ?? []
   const cookies = response.cookies ?? []
   const alertCount = logs.filter((e) => e.level === 'warn' || e.level === 'error').length
@@ -57,7 +60,7 @@ export function ResponseViewer() {
       <div data-testid="response-status" className="flex items-center justify-between border-b border-th-border px-4 py-2">
         <ResponseStatus response={response} />
         <ResponseActions
-          copyText={response.binary ? null : tab === 'raw' ? response.body : prettyBody(response.body, contentType)}
+          copyText={response.binary ? null : tab === 'raw' ? response.body : tab === 'pretty' && json.text !== null ? json.text : prettyBody(response.body, contentType)}
           bodyId={response.bodyId}
           canSave={!!response.bodyId || !!response.bodyTooLarge}
         />
@@ -103,7 +106,11 @@ export function ResponseViewer() {
 
           <TabsContent value="pretty" className="flex-1 overflow-hidden">
             <Suspense fallback={null}>
-              <PrettyTab body={response.body} contentType={contentType} />
+              <PrettyTab body={json.text ?? response.body} contentType={contentType}>
+                {isJsonType(contentType) && !response.binary && (
+                  <JsonFilter value={json.filter} error={json.error} onChange={json.setFilter} onExtract={json.extract} />
+                )}
+              </PrettyTab>
             </Suspense>
           </TabsContent>
 

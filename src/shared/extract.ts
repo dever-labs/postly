@@ -54,7 +54,9 @@ const plainRegex: RegexExec = (pattern, text) => {
 }
 const VARIABLE_NAME = /^[A-Za-z_][\w.-]*$/
 
-type Segment = string | number
+/** Stands for `[*]` and `.*`: every item of an array or every value of an object. */
+export const ALL = Symbol('*')
+type Segment = string | number | typeof ALL
 
 export function parseRules(raw: string | undefined): ExtractRule[] {
   if (!raw) return []
@@ -81,7 +83,7 @@ export function serializeRules(rules: ExtractRule[]): string {
   return JSON.stringify(rules)
 }
 
-/** Parses `$.a.b[0]`, `a.b[0]['c d']` or a JSON pointer such as `/a/b/0`. Returns an error string for invalid syntax. */
+/** Parses `$.a.b[0]`, `a.b[0]['c d']`, `$.a[*].b` or a JSON pointer such as `/a/b/0`. Returns an error string for invalid syntax. */
 export function parseJsonPath(expr: string): Segment[] | string {
   const text = expr.trim()
   if (!text) return 'Enter a JSON path such as $.data.token'
@@ -95,25 +97,47 @@ export function parseJsonPath(expr: string): Segment[] | string {
   const out: Segment[] = []
   while (rest.length > 0) {
     let m: RegExpExecArray | null
-    if ((m = /^\.([^.[\]\s]+)/.exec(rest))) out.push(m[1])
+    if ((m = /^(?:\[\*\]|\.\*(?=[.[]|$))/.exec(rest))) out.push(ALL)
+    else if ((m = /^\.([^.[\]\s]+)/.exec(rest))) out.push(m[1])
     else if ((m = /^\[(\d+)\]/.exec(rest))) out.push(Number(m[1]))
     else if ((m = /^\[(?:'([^']*)'|"([^"]*)")\]/.exec(rest))) out.push(m[1] ?? m[2])
-    else if (/^\[\*\]|^\.\./.test(rest)) return 'Wildcards and recursive descent are not supported'
+    else if (rest.startsWith('..')) return 'Searching every level with .. is not supported'
     else return `Unexpected "${rest.slice(0, 8)}" in JSON path`
     rest = rest.slice(m[0].length)
   }
   return out
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object'
+
+/** With a wildcard in the path the value is the list of all matches, without one it is the match itself. */
 function walk(root: unknown, path: Segment[]): { found: boolean; value?: unknown } {
-  let cur = root
+  let matches = [root]
   for (const seg of path) {
-    if (cur === null || typeof cur !== 'object') return { found: false }
-    // Own properties only, so paths like `constructor` or `__proto__` never reach the prototype chain
-    if (!Object.prototype.hasOwnProperty.call(cur, String(seg))) return { found: false }
-    cur = (cur as Record<string, unknown>)[String(seg)]
+    matches = matches.filter(isObject).flatMap((v) => {
+      if (seg === ALL) return Object.values(v)
+      // Own properties only, so paths like `constructor` or `__proto__` never reach the prototype chain
+      return Object.prototype.hasOwnProperty.call(v, String(seg)) ? [v[String(seg)]] : []
+    })
   }
-  return { found: true, value: cur }
+  if (matches.length === 0) return { found: false }
+  return { found: true, value: path.includes(ALL) ? matches : matches[0] }
+}
+
+/** The part of a JSON value at a path, or why there is none. */
+export function selectJson(root: unknown, expr: string): { value: unknown } | { error: string } {
+  const path = parseJsonPath(expr)
+  if (typeof path === 'string') return { error: path }
+  const hit = walk(root, path)
+  return hit.found ? { value: hit.value } : { error: `Nothing found at ${expr.trim()}` }
+}
+
+/** A variable name for the value at a path: its last key. */
+export function suggestVariable(expr: string): string {
+  const path = parseJsonPath(expr)
+  const key = Array.isArray(path) ? path.findLast((s) => typeof s === 'string') : undefined
+  const name = String(key ?? '').replace(/[^\w.-]/g, '_').replace(/^(?=[^A-Za-z_])/, '_')
+  return VARIABLE_NAME.test(name) ? name : 'value'
 }
 
 /** Edit-time check: the message to show next to the rule, or null when it is valid. */
@@ -152,10 +176,8 @@ function extractValue(rule: ExtractRule, res: ExtractableResponse, regex: RegexE
     case 'json': {
       let body: unknown
       try { body = JSON.parse(res.body) } catch { return { error: 'Response body is not valid JSON' } }
-      const path = parseJsonPath(rule.expression)
-      if (typeof path === 'string') return { error: path }
-      const hit = walk(body, path)
-      return hit.found ? { value: stringify(hit.value) } : { error: `Nothing found at ${expr}` }
+      const hit = selectJson(body, rule.expression)
+      return 'error' in hit ? hit : { value: stringify(hit.value) }
     }
     case 'regex': {
       const match = regex(rule.expression, res.body.slice(0, MAX_REGEX_INPUT))

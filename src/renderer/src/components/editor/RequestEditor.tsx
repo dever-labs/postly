@@ -146,10 +146,17 @@ export function RequestEditor({ response }: { response?: React.ReactNode }) {
   const onSslChange = useCallback((v: SslVerification) => updateField('sslVerification', v), [updateField])
   const onNetworkChange = useCallback((v: NetworkSettings | undefined) => updateField('networkSettings', v), [updateField])
 
+  const editorTab = useUIStore((s) => s.editorTab)
+  const setEditorTab = useUIStore((s) => s.setEditorTab)
+
   if (!editingRequest) return <NoRequest />
 
   const protocol = (editingRequest.protocol ?? 'http') as ProtocolType
   const pc = editingRequest.protocolConfig ?? {}
+  // The tab stays selected between requests, unless the other protocol does not have it
+  const shownTab = protocol === 'graphql'
+    ? (['params', 'body'].includes(editorTab) ? 'query' : editorTab)
+    : (editorTab === 'query' ? 'params' : editorTab)
 
   // updatePc depends on `pc` which is derived after the early return — keep as regular function
   // (it's only called on explicit user gestures, so inline re-creation is fine here)
@@ -349,7 +356,7 @@ export function RequestEditor({ response }: { response?: React.ReactNode }) {
         )}
 
         {(protocol === 'http' || protocol === 'graphql') && (
-          <Tabs defaultValue={protocol === 'graphql' ? 'query' : 'params'} className="flex h-full flex-col">
+          <Tabs value={shownTab} onValueChange={setEditorTab} className="flex h-full flex-col">
             <TabsList className="px-3">
               {protocol === 'graphql' ? (
                 <TabsTrigger value="query">Query</TabsTrigger>
