@@ -16,6 +16,7 @@ import { runExtraction, type ExtractRule } from '../../shared/extract'
 import { applyExtraction, guardedRegex } from '../services/extract-apply'
 import { storeResponseBody } from '../services/response-store'
 import { parseNetworkSettings, resolveNetwork } from '../services/network-settings'
+import { fillPathParams, pathParamNames } from '../../shared/request-url'
 import { collectLocalFilePaths, confirmLocalFileReads } from '../services/file-access'
 
 type LogLevel = 'info' | 'warn' | 'error'
@@ -298,7 +299,7 @@ export function registerHttpHandlers(): void {
         ...req,
         authType: resolvedAuthType,
         authConfig: resolvedAuthConfig,
-        url: sub(req.url),
+        url: sub(fillPathParams(req.url, req.pathParams ?? {}, (value) => encodeURIComponent(sub(value)))),
         params: req.params?.map(([k, v]) => [sub(k), sub(v)]),
         headers: substituteRecord(req.headers, sub),
         body: graphql ? graphqlBody(graphql) : substituteBody(req.bodyType, req.body, sub),
@@ -307,6 +308,9 @@ export function registerHttpHandlers(): void {
       const { resolved, unresolved } = summarizeResolutions(resolutions())
       if (resolved) log('info', `Variables: ${resolved}`)
       if (unresolved.length > 0) log('warn', `Unresolved variables left as written: ${unresolved.join(', ')}`)
+
+      const unfilled = req.pathParams ? pathParamNames(req.url).filter((name) => !req.pathParams?.[name]) : []
+      if (unfilled.length > 0) log('warn', `Path parameters without a value were sent as written: ${unfilled.map((name) => `:${name}`).join(', ')}`)
 
       const variablesError = graphqlVariablesError(graphql?.variables)
       if (variablesError) {

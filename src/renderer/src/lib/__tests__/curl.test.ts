@@ -237,6 +237,14 @@ describe('buildCurl', () => {
 })
 
 describe('buildCurl redaction and GET bodies', () => {
+  it('fills in path parameters, and masks secret ones', () => {
+    const req = { ...base, url: 'https://api.test/u/:id/:token/:empty', protocolConfig: { pathParams: '{"id":"a/{{x}}","token":"s3cret"}' } }
+    expect(buildCurl(req, { includeSecrets: true })?.command).toContain('https://api.test/u/a%2F{{x}}/s3cret/:empty')
+    const safe = buildCurl(req, { includeSecrets: false })
+    expect(safe?.command).not.toContain('s3cret')
+    expect(safe?.command).toContain('redacted')
+  })
+
   it('masks credentials in the URL, params, JSON and form bodies unless secrets are included', () => {
     const req = {
       ...base, method: 'POST' as const,

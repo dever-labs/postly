@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react'
 import { EnvInput } from '@/components/editor/EnvInput'
+import { canonicalUrl } from '../../../../shared/request-url'
 import { addPendingEdit } from '@/lib/pendingEdits'
 
 interface UrlBarProps {
@@ -27,7 +28,9 @@ export const UrlBar = React.memo(function UrlBar({ value, onChange, onSend, isLo
 
   // Sync local state when the external value changes (request switch, undo, etc.)
   // Also cancel any pending flush to prevent a stale update overwriting the new value.
+  // Another spelling of the same URL (a trailing ? or %20 for a space) leaves the text alone while it is typed.
   useEffect(() => {
+    if (canonicalUrl(localUrlRef.current) === canonicalUrl(value)) return
     if (flushTimer.current) { clearTimeout(flushTimer.current); flushTimer.current = null }
     setLocalUrl(value)
   }, [value])

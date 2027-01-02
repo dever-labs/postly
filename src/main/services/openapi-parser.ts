@@ -146,7 +146,8 @@ export async function parseOpenApiToRequests(
         folderId: folder?.id ?? parentId,
         name,
         method: method.toUpperCase(),
-        url: `${baseUrl}${pathKey}`,
+        // The values are entered in Postly, so these become path parameters there
+        url: `${baseUrl}${pathKey.replace(/\/\{([A-Za-z_][\w-]*)\}(?=\/|$)/g, '/:$1')}`,
         params: JSON.stringify(queryParams),
         headers: JSON.stringify(headerParams),
         bodyType,

@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import type { ExportCollection, ExportEnvironment, ExportFolder, ExportRequest } from '../ipc/export-import'
+import { pathParamNames, PATH_PARAMS_KEY } from '../../shared/request-url'
 import type { VariableRow } from './variable-store'
 
 type Obj = Record<string, unknown>
@@ -398,11 +399,20 @@ export function convertOpenApi(doc: Obj, sourceUrl?: string): ImportResult {
 
       const urlUsesRootServer = !isV3 || resolvedEffectiveServer.url === baseUrl
       let url = urlUsesRootServer && baseUrl ? requestUrl('{{baseUrl}}', path) : requestUrl(resolvedEffectiveServer.url, path)
+      const pathValues: Record<string, string> = {}
       for (const p of params.filter((x) => x.in === 'path')) {
         const name = str(p.name)
-        const value = paramValue(p)
-        if (!variables.has(name)) variables.set(name, value === null || value === undefined ? '' : String(value))
-        url = url.split(`{${name}}`).join(`{{${name}}}`)
+        const value = String(paramValue(p) ?? '')
+        const asSegment = url.split(`/{${name}}`).map((part, i) => (i > 0 && /^([/?#]|$)/.test(part) ? `/:${name}${part}` : i > 0 ? `/{${name}}${part}` : part)).join('')
+        if (asSegment !== url && pathParamNames(asSegment).includes(name)) {
+          url = asSegment
+          pathValues[name] = value
+        }
+        // Only whole segments can be path parameters; `/files/{name}.json` needs a variable
+        if (url.includes(`{${name}}`)) {
+          if (!variables.has(name)) variables.set(name, value)
+          url = url.split(`{${name}}`).join(`{{${name}}}`)
+        }
       }
 
       let bodyType = 'none'
@@ -481,7 +491,7 @@ export function convertOpenApi(doc: Obj, sourceUrl?: string): ImportResult {
         auth,
         ssl: 'inherit',
         description: str(op.description) || str(op.summary),
-        protocolConfig: {},
+        protocolConfig: Object.keys(pathValues).length > 0 ? { [PATH_PARAMS_KEY]: JSON.stringify(pathValues) } : {},
       }
 
       const tag = Array.isArray(op.tags) ? str(op.tags[0]) : usesTags ? '' : resourceOf(path)

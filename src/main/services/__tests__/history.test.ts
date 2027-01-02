@@ -58,6 +58,13 @@ describe('masking', () => {
 })
 
 describe('body and params masking', () => {
+  it('lists the whole address, and keeps path parameters with secrets masked', () => {
+    const id = recordHistory(req({ url: 'https://h/u/:id/:token', params: [['page', '2'], ['api_key', 'sk']], pathParams: { id: '7', token: 't0p' } }), res(), on) as string
+    const entry = getHistoryEntry(id) as NonNullable<ReturnType<typeof getHistoryEntry>>
+    expect(entry.url).toBe('https://h/u/:id/:token?page=2&api_key=••••••••')
+    expect(entry.request).toMatchObject({ url: 'https://h/u/:id/:token', pathParams: { id: '7', token: '••••••••' } })
+  })
+
   it('masks secret fields in JSON bodies, including nested ones, and keeps variables', () => {
     const out = JSON.parse(maskBodyText('{"user":"a","password":"hunter2","n":{"client_secret":"x","ok":1},"token":"{{TOKEN}}"}') as string)
     expect(out).toEqual({ user: 'a', password: '••••••••', n: { client_secret: '••••••••', ok: 1 }, token: '{{TOKEN}}' })

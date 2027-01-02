@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import { queryAll, queryOne, runDraft } from '../database'
+import { displayUrl } from '../../shared/request-url'
 import type { HttpRequest, HttpResponse } from './http-executor'
 
 /** Stored response bodies are capped: history lives in the same sql.js file that is rewritten on persist. */
@@ -152,6 +153,7 @@ export function recordHistory(
     url: maskUrl(req.url),
     headers: maskHeaders(req.headers ?? {}),
     params: (req.params ?? []).map(([k, v]) => [k, SECRET_PARAM.test(k) ? maskValue(String(v)) : v]),
+    pathParams: req.pathParams && Object.fromEntries(Object.entries(req.pathParams).map(([k, v]) => [k, SECRET_PARAM.test(k) ? maskValue(v) : v])),
     body: maskBodyText(req.body),
     bodyType: req.bodyType,
     authType: req.authType,
@@ -159,11 +161,13 @@ export function recordHistory(
     sslVerification: req.sslVerification,
     protocol: req.protocol ?? 'http',
   }
+  // The list shows the whole address, also when the query is stored as rows
+  const shownUrl = displayUrl(stored.url, stored.params.map(([key, value]) => ({ id: '', key: String(key), value: String(value), enabled: true })))
   runDraft(
     `INSERT INTO request_history
        (id, created_at, protocol, method, url, status, status_text, duration, size, request_json, response_headers, response_body, body_truncated)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    [id, Date.now(), stored.protocol, req.method, stored.url, response.status, response.statusText ?? '',
+    [id, Date.now(), stored.protocol, req.method, shownUrl, response.status, response.statusText ?? '',
       response.duration ?? 0, response.size ?? 0, JSON.stringify(stored),
       JSON.stringify(maskHeaders(response.headers ?? {})), body.text, body.truncated ? 1 : 0]
   )
