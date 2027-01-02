@@ -47,6 +47,7 @@ export async function initDatabase(): Promise<void> {
 
   db.run('PRAGMA foreign_keys = ON')
   runMigrations()
+  deleteOrphans()
   // is_dirty for local requests is an in-session editor flag — reset on startup.
   // Git-sourced requests keep is_dirty as "uncommitted to git" across restarts.
   db.run(`
@@ -70,6 +71,26 @@ export async function initDatabase(): Promise<void> {
   // A full export + encrypt + write scales with DB size; skip it when startup changed nothing.
   if (needsPersist || totalChanges() !== changesBefore || schemaVersion() !== schemaBefore) persistDb()
   encryptWhenPossible()
+}
+
+/**
+ * Removes what was left behind by deletes while foreign keys were off: content of deleted folders and
+ * environments, including secret variables. Nothing in the app can show these rows.
+ */
+function deleteOrphans(): void {
+  const owners = [
+    ['folders', 'parent_id', 'folders'],
+    ['requests', 'folder_id', 'folders'],
+    ['request_drafts', 'request_id', 'requests'],
+    ['collection_drafts', 'collection_id', 'folders'],
+    ['group_drafts', 'group_id', 'folders'],
+    ['env_vars', 'env_id', 'environments'],
+    ['env_drafts', 'env_id', 'environments'],
+  ]
+  for (const [table, column, owner] of owners) {
+    db.run(`DELETE FROM ${table} WHERE ${column} IS NOT NULL AND ${column} NOT IN (SELECT id FROM ${owner})`)
+  }
+  db.run("DELETE FROM variables WHERE scope = 'collection' AND owner_id NOT IN (SELECT id FROM folders)")
 }
 
 function encryptNow(): void {
@@ -402,7 +423,10 @@ function runMigrations(): void {
 /** Flush the in-memory DB to disk immediately. */
 export function persistDb(): void {
   if (!db || !dbPath) return
-  const data = encryptDb(db.export())
+  let exported: Uint8Array
+  // sql.js reopens the database to export it, which resets this to off
+  try { exported = db.export() } finally { db.run('PRAGMA foreign_keys = ON') }
+  const data = encryptDb(exported)
   const tmp = `${dbPath}.tmp`
   fs.writeFileSync(tmp, data, { mode: 0o600 })
   fs.renameSync(tmp, dbPath)
