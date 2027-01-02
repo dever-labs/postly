@@ -86,7 +86,8 @@ void preloadSqlJs().catch(() => {})
 
 app.whenReady().then(async () => {
   if (!hasSingleInstanceLock) return
-  Menu.setApplicationMenu(null)
+  // macOS needs the menu for quitting, hiding, and copy and paste in text fields
+  Menu.setApplicationMenu(platform === 'darwin' ? Menu.buildFromTemplate([{ role: 'appMenu' }, { role: 'editMenu' }, { role: 'windowMenu' }]) : null)
 
   // Register a readiness gate BEFORE window creation so the renderer can call
   // waitForReady() as soon as it boots. The promise resolves once initDatabase()

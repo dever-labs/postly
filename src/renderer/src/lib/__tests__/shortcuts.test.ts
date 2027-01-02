@@ -112,3 +112,12 @@ describe('working-set and sidebar shortcuts', () => {
     expect(findShortcut(ev('b', { ctrlKey: true }), false)?.id).toBe('toggle-sidebar')
   })
 })
+
+describe('zoom shortcuts', () => {
+  it('match however the keyboard types a plus, and show one key', () => {
+    for (const e of [ev('+', { ctrlKey: true }), ev('+', { ctrlKey: true, shiftKey: true }), ev('=', { ctrlKey: true })]) expect(findShortcut(e, false)?.id).toBe('zoom-in')
+    expect(findShortcut(ev('-', { ctrlKey: true }), false)?.id).toBe('zoom-out')
+    expect(findShortcut(ev('0', { metaKey: true }), true)?.id).toBe('zoom-reset')
+    expect(shortcutLabels('zoom-in', false)).toEqual(['Ctrl++'])
+  })
+})

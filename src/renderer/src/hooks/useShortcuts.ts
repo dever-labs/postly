@@ -7,8 +7,8 @@ export type ShortcutHandler = (e: KeyboardEvent) => boolean
 
 const handlers = new Map<ShortcutId, ShortcutHandler>()
 
-/** Toggles stay reachable while a dialog is open so the same key can close it. */
-const ALWAYS_ACTIVE: ShortcutId[] = ['palette', 'help']
+/** Toggles stay reachable while a dialog is open so the same key can close it. Zoom is useful everywhere. */
+const ALWAYS_ACTIVE: ShortcutId[] = ['palette', 'help', 'zoom-in', 'zoom-out', 'zoom-reset']
 
 export function isModalOpen(): boolean {
   const ui = useUIStore.getState()
