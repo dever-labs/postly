@@ -27,7 +27,7 @@ test.describe('Duplicate', () => {
     await expect(name).toHaveValue('Alpha copy')
     await expect(name).toBeFocused()
     await expect(window.getByTestId('url-input')).toHaveValue('https://edited.example.test')
-    await expect(window.getByRole('treeitem', { name: /^GET/ })).toHaveText([/^GET\s*Alpha$/, /Alpha copy/, /Omega/])
+    await expect(window.getByRole('treeitem', { name: /Alpha|Omega/ })).toHaveText([/^GET\s*Alpha$/, /Alpha copy/, /Omega/])
   })
 
   test('a collection is copied with its content from the row menu', async ({ window }) => {
