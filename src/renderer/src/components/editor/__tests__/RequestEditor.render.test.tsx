@@ -75,6 +75,8 @@ vi.mock('@/store/ui', async () => {
   const useUIStore = create(() => ({
     selectItem: vi.fn(),
     openGitAction: vi.fn(),
+    editorLayout: 'stacked',
+    editorSplit: { stacked: 50, side: 50 },
   }))
   return { useUIStore }
 })

@@ -16,6 +16,22 @@ function saveCollapsedSources(sources: Set<CollectionSource>): void {
   localStorage.setItem('postly-collapsed-sources', JSON.stringify([...sources]))
 }
 
+export type EditorLayout = 'stacked' | 'side'
+/** Share of the space for the request, in percent. */
+export const DEFAULT_SPLIT = 50
+type EditorSplit = Record<EditorLayout, number>
+
+function loadEditorPrefs(): { editorLayout: EditorLayout; editorSplit: EditorSplit } {
+  const split = (value: unknown): number => (typeof value === 'number' && value > 0 && value < 100 ? value : DEFAULT_SPLIT)
+  let raw: { layout?: unknown; stacked?: unknown; side?: unknown } = {}
+  try { raw = (JSON.parse(localStorage.getItem('postly-editor-layout') ?? '{}') ?? {}) as typeof raw } catch { /* start with the defaults */ }
+  return { editorLayout: raw.layout === 'side' ? 'side' : 'stacked', editorSplit: { stacked: split(raw.stacked), side: split(raw.side) } }
+}
+
+function saveEditorPrefs(editorLayout: EditorLayout, editorSplit: EditorSplit): void {
+  localStorage.setItem('postly-editor-layout', JSON.stringify({ layout: editorLayout, ...editorSplit }))
+}
+
 interface ToastItem {
   id: string
   message: string
@@ -46,7 +62,8 @@ interface UIState {
   selectedEnvId: string | null
   sidebarWidth: number
   sidebarHidden: boolean
-  editorHeight: number
+  editorLayout: EditorLayout
+  editorSplit: EditorSplit
   pendingGitAction: GitPendingAction | null
   deletingCollectionId: string | null
   confirmation: Confirmation | null
@@ -62,7 +79,9 @@ interface UIState {
   setSelectedEnvId: (id: string | null) => void
   setSidebarWidth: (w: number) => void
   toggleSidebar: () => void
-  setEditorHeight: (h: number) => void
+  toggleEditorLayout: () => void
+  /** Sets the split of the current layout. */
+  setEditorSplit: (percent: number) => void
   openGitAction: (action: GitPendingAction) => void
   closeGitAction: () => void
   openDeleteCollection: (collectionId: string) => void
@@ -86,7 +105,7 @@ export const useUIStore = create<UIState>((set, get) => ({
   selectedEnvId: null,
   sidebarWidth: 280,
   sidebarHidden: false,
-  editorHeight: 300,
+  ...loadEditorPrefs(),
   pendingGitAction: null,
   deletingCollectionId: null,
   confirmation: null,
@@ -112,7 +131,16 @@ export const useUIStore = create<UIState>((set, get) => ({
 
   toggleSidebar: () => set((s) => ({ sidebarHidden: !s.sidebarHidden })),
   setSidebarWidth: (w: number) => set({ sidebarWidth: isNaN(w) ? 280 : w }),
-  setEditorHeight: (h: number) => set({ editorHeight: isNaN(h) ? 300 : h }),
+  toggleEditorLayout: () => {
+    const editorLayout = get().editorLayout === 'side' ? 'stacked' : 'side'
+    saveEditorPrefs(editorLayout, get().editorSplit)
+    set({ editorLayout })
+  },
+  setEditorSplit: (percent: number) => {
+    const editorSplit = { ...get().editorSplit, [get().editorLayout]: percent }
+    saveEditorPrefs(get().editorLayout, editorSplit)
+    set({ editorSplit })
+  },
 
   openGitAction: (action: GitPendingAction) => set((state) => {
     const current = state.pendingGitAction

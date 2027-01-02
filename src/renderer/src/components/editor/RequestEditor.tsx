@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Save, ChevronRight, HardDrive, GitFork, GitBranch, Box, FolderOpen, Folder } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Columns2, Rows2, Save, ChevronRight, HardDrive, GitFork, GitBranch, Box, FolderOpen, Folder } from 'lucide-react'
 import { withShortcut } from '@/lib/shortcutHint'
 import React, { Suspense, lazy, useCallback, useMemo } from 'react'
 import type { HttpMethod, BodyType, AuthType, SslVerification, ProtocolType, KeyValuePair, NetworkSettings } from '@/types'
@@ -23,6 +23,7 @@ import { GRID, NetworkEditor } from '@/components/editor/NetworkEditor'
 import { useInheritedAuth } from '@/components/editor/useInheritedAuth'
 import { useInheritedNetwork } from '@/components/editor/useInheritedNetwork'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs'
+import { SplitPane } from '@/components/layout/SplitPane'
 import { useRequestsStore, isScratchId } from '@/store/requests'
 import { useNavigationStore } from '@/store/navigation'
 import { useShortcut } from '@/hooks/useShortcuts'
@@ -64,7 +65,7 @@ function pcGet(config: Record<string, string>, key: string): string {
   return config[key] ?? ''
 }
 
-export function RequestEditor() {
+export function RequestEditor({ response }: { response?: React.ReactNode }) {
   const editingRequest = useRequestsStore((state) => state.editingRequest)
   const isLoading = useRequestsStore((state) => state.isLoading)
   const updateField = useRequestsStore((state) => state.updateField)
@@ -77,6 +78,8 @@ export function RequestEditor() {
   const inheritedAuth = useInheritedAuth(editingRequest?.folderId)
   const integrations = useIntegrationsStore((s) => s.integrations)
   const selectItem = useUIStore((state) => state.selectItem)
+  const sideBySide = useUIStore((s) => s.editorLayout === 'side')
+  const toggleEditorLayout = useUIStore((s) => s.toggleEditorLayout)
   const openGitAction = useUIStore((s) => s.openGitAction)
   const { go } = useNavigationStore.getState()
   const requestIds = useCollectionsStore((s) => s.requests)
@@ -192,6 +195,15 @@ export function RequestEditor() {
           >
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
+          <button
+            data-testid="layout-toggle"
+            onClick={toggleEditorLayout}
+            title={sideBySide ? 'Show the response below the request' : 'Show the response beside the request'}
+            aria-label={sideBySide ? 'Show the response below the request' : 'Show the response beside the request'}
+            className="ml-1 rounded-sm p-1 text-th-text-subtle hover:bg-th-surface-raised hover:text-th-text-primary"
+          >
+            {sideBySide ? <Rows2 className="h-3.5 w-3.5" /> : <Columns2 className="h-3.5 w-3.5" />}
+          </button>
         </div>
         {breadcrumb && (
           <div className="inline-flex items-center gap-1.5 text-xs flex-wrap">
@@ -301,7 +313,7 @@ export function RequestEditor() {
       )}
 
       {/* Protocol-specific content area */}
-      <div className="flex-1 overflow-hidden">
+      <SplitPane second={response} first={<div className="h-full overflow-hidden">
         {protocol === 'websocket' && (
           <WebSocketView
             folderId={editingRequest.folderId}
@@ -379,7 +391,7 @@ export function RequestEditor() {
 
             {protocol === 'http' && (
               <>
-                <TabsContent value="params">
+                <TabsContent value="params" className="min-h-0 flex-1 overflow-auto">
                   <ParamsTab params={editingRequest.params} onChange={onParamsChange} />
                 </TabsContent>
                 <TabsContent value="body" className="flex-1 overflow-hidden">
@@ -395,10 +407,10 @@ export function RequestEditor() {
               </>
             )}
 
-            <TabsContent value="headers">
+            <TabsContent value="headers" className="min-h-0 flex-1 overflow-auto">
               <HeadersTab params={editingRequest.headers} onChange={onHeadersChange} />
             </TabsContent>
-            <TabsContent value="auth">
+            <TabsContent value="auth" className="min-h-0 flex-1 overflow-auto">
               <AuthTab
                 authType={editingRequest.authType as AuthType}
                 authConfig={editingRequest.authConfig}
@@ -407,10 +419,10 @@ export function RequestEditor() {
                 inheritedFrom={inheritedAuth}
               />
             </TabsContent>
-            <TabsContent value="extract">
+            <TabsContent value="extract" className="min-h-0 flex-1 overflow-auto">
               <ExtractTab value={pc[EXTRACT_RULES_KEY]} onChange={(v) => updatePc(EXTRACT_RULES_KEY, v)} />
             </TabsContent>
-            <TabsContent value="settings">
+            <TabsContent value="settings" className="min-h-0 flex-1 overflow-auto">
               <div className={`${GRID} p-3`}>
                 <div className="flex flex-col gap-2">
                   <p className="text-xs font-medium text-th-text-secondary">SSL verification</p>
@@ -429,7 +441,7 @@ export function RequestEditor() {
             </TabsContent>
           </Tabs>
         )}
-      </div>
+      </div>} />
     </div>
   )
 }

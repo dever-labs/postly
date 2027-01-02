@@ -5,7 +5,6 @@ import { CollectionEditor } from '@/components/editor/CollectionEditor'
 import { GroupEditor } from '@/components/editor/GroupEditor'
 import { ResponseViewer } from '@/components/response/ResponseViewer'
 import { EnvironmentEditor } from '@/components/environments/EnvironmentEditor'
-import { ResizablePanel } from '@/components/layout/ResizablePanel'
 import { AiChatPanel } from '@/components/ai/AiChatPanel'
 import { IntegrationEditPage } from '@/components/integrations/IntegrationEditPage'
 import { IntegrationSetupPage } from '@/components/integrations/IntegrationSetupPage'
@@ -114,13 +113,11 @@ export function AppShell() {
   const selectedItem = useUIStore((state) => state.selectedItem)
   const sidebarHidden = useUIStore((state) => state.sidebarHidden)
   const setSidebarWidth = useUIStore((state) => state.setSidebarWidth)
-  const setEditorHeight = useUIStore((state) => state.setEditorHeight)
 
   const sidebarRef = useRef<HTMLDivElement>(null)
-  const editorRef = useRef<HTMLDivElement>(null)
 
   const sidebarDrag = useDrag('horizontal', sidebarRef, 180, 600, setSidebarWidth)
-  const { sidebarWidth, editorHeight } = useUIStore.getState()
+  const { sidebarWidth } = useUIStore.getState()
 
   return (
     <div className="flex h-screen overflow-hidden bg-th-bg text-th-text-primary">
@@ -186,19 +183,7 @@ export function AppShell() {
             </div>
           ) : (
             <div className="no-drag flex flex-1 flex-col overflow-hidden">
-              <div ref={editorRef} style={{ height: editorHeight ?? 300 }} className="overflow-hidden">
-                <RequestEditor />
-              </div>
-              <ResizablePanel
-                direction="vertical"
-                targetRef={editorRef}
-                onCommit={setEditorHeight}
-                minSize={150}
-                maxSize={800}
-              />
-              <div className="flex-1 overflow-hidden">
-                <ResponseViewer />
-              </div>
+              <RequestEditor response={<ResponseViewer />} />
             </div>
           )}
         </ErrorBoundary>
