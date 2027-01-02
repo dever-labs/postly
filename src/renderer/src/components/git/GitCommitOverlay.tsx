@@ -6,6 +6,7 @@ import { useCollectionsStore } from '@/store/collections'
 import { useRequestsStore } from '@/store/requests'
 import { useIntegrationsStore } from '@/store/integrations'
 import { useSettingsStore } from '@/store/settings'
+import { aiConfigured } from '../../../../shared/ai'
 import { useUIStore } from '@/store/ui'
 
 const AI_SESSION_ID = 'git-commit-overlay-ai'
@@ -38,7 +39,7 @@ export function GitCommitOverlay() {
     : null
 
   const isDelete = action?.type === 'delete-collection'
-  const hasAi = !!ai?.hasApiKey
+  const hasAi = aiConfigured(ai)
 
   useEffect(() => {
     if (!action) return
@@ -54,13 +55,18 @@ export function GitCommitOverlay() {
 
   // Subscribe to AI chunks
   useEffect(() => {
-    const unsub = window.api.ai.onChunk((payload: { requestId: string; text: string; done: boolean }) => {
+    const unsub = window.api.ai.onChunk((payload: { requestId: string; text: string; done: boolean; error?: string }) => {
       if (payload.requestId !== AI_SESSION_ID) return
-      if (payload.done) { streamingRef.current = false; setGenerating(false); return }
+      if (payload.done) {
+        streamingRef.current = false
+        setGenerating(false)
+        if (payload.error) addToast(payload.error, 'error')
+        return
+      }
       setCommitMessage((prev) => prev + payload.text)
     })
     return () => { unsub() }
-  }, [])
+  }, [addToast])
 
   const handleClose = useCallback(() => {
     if (streamingRef.current) window.api.ai.cancel({ requestId: AI_SESSION_ID })
@@ -83,8 +89,6 @@ export function GitCommitOverlay() {
     streamingRef.current = true
     await window.api.ai.chat({
       requestId: AI_SESSION_ID,
-      provider: ai.provider,
-      model: ai.model,
       messages: [
         {
           role: 'system',

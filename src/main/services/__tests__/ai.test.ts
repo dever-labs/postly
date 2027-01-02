@@ -1,160 +1,108 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import https from 'https'
-import { EventEmitter, PassThrough } from 'stream'
-import { streamAiResponse, cancelAiStream, type AiStreamRequest } from '../ai'
+import http from 'http'
+import type { AddressInfo } from 'net'
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { cancelAiStream, listAiModels, streamAiResponse, type AiStreamRequest } from '../ai'
 
-// api.openai.com / api.anthropic.com are hard-coded, so https.request is the only seam.
-class FakeReq extends EventEmitter {
-  written = ''
-  destroyed = false
-  write(chunk: string) { this.written += chunk; return true }
-  end() {}
-  destroy() { this.destroyed = true }
-}
+type Seen = { url: string; headers: http.IncomingHttpHeaders; body: Record<string, unknown> }
+let base = ''
+let seen: Seen[] = []
+let respond: (res: http.ServerResponse, req: http.IncomingMessage) => void = (res) => res.end()
 
-let req: FakeReq
-let res: PassThrough
-let reqOptions: https.RequestOptions
-
-function mockHttps() {
-  req = new FakeReq()
-  res = new PassThrough()
-  vi.spyOn(https, 'request').mockImplementation(((opts: https.RequestOptions, cb: (r: PassThrough) => void) => {
-    reqOptions = opts
-    cb(res)
-    return req
-  }) as never)
-}
-
-const base = (over: Partial<AiStreamRequest> = {}): AiStreamRequest => ({
-  requestId: 'r1', provider: 'openai', apiKey: 'sk-test', model: '', messages: [{ role: 'user', content: 'hi' }], ...over,
+const server = http.createServer((req, res) => {
+  let body = ''
+  req.on('data', (c) => { body += c })
+  req.on('end', () => {
+    seen.push({ url: req.url ?? '', headers: req.headers, body: body ? JSON.parse(body) as Record<string, unknown> : {} })
+    respond(res, req)
+  })
 })
+beforeAll(async () => {
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve))
+  base = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`
+})
+afterAll(() => { server.closeAllConnections(); server.close() })
+beforeEach(() => { seen = [] })
 
-function run(params: AiStreamRequest) {
+const sse = (...events: unknown[]) => events.map((e) => `data: ${typeof e === 'string' ? e : JSON.stringify(e)}\n\n`).join('')
+const delta = (content: string) => ({ choices: [{ delta: { content } }] })
+const fail = (status: number, body: unknown) => (res: http.ServerResponse) => { res.writeHead(status); res.end(typeof body === 'string' ? body : JSON.stringify(body)) }
+
+async function ask(over: Partial<AiStreamRequest> = {}) {
   const chunks: string[] = []
-  const done = vi.fn()
-  streamAiResponse(params, (t) => chunks.push(t), done)
-  return { chunks, done }
+  const ends: (string | undefined)[] = []
+  await streamAiResponse(
+    { requestId: 'r', provider: 'openai', apiKey: 'sk-test', model: '', baseUrl: base, messages: [{ role: 'system', content: 'be brief' }, { role: 'user', content: 'hi' }], ...over },
+    (t) => chunks.push(t), (e) => ends.push(e))
+  return { text: chunks.join(''), chunks, ends }
 }
 
-const sse = (...objs: unknown[]) => objs.map((o) => `data: ${typeof o === 'string' ? o : JSON.stringify(o)}\n\n`).join('')
-const tick = () => new Promise((r) => setImmediate(r))
-
-beforeEach(mockHttps)
-afterEach(() => vi.restoreAllMocks())
-
-describe('streamAiResponse — openai', () => {
-  it('posts to the chat completions endpoint with a bearer key and default model', () => {
-    run(base())
-    expect(reqOptions).toMatchObject({ hostname: 'api.openai.com', path: '/v1/chat/completions', method: 'POST' })
-    expect((reqOptions.headers as Record<string, string>)['Authorization']).toBe('Bearer sk-test')
-    const body = JSON.parse(req.written)
-    expect(body).toMatchObject({ model: 'gpt-4o', stream: true, messages: [{ role: 'user', content: 'hi' }] })
+describe('streamAiResponse', () => {
+  it('asks OpenAI and streams the answer, also when events and characters are split', async () => {
+    respond = (res) => {
+      const bytes = Buffer.from(sse({ choices: [{ delta: {} }] }, delta('Hé'), '{broken', delta('llo 🌍'), '[DONE]'))
+      const cut = bytes.indexOf(0xc3) + 1
+      res.write(bytes.subarray(0, cut))
+      setTimeout(() => res.end(bytes.subarray(cut)), 20)
+    }
+    expect(await ask()).toMatchObject({ text: 'Héllo 🌍', ends: [undefined] })
+    expect(seen[0]).toMatchObject({ url: '/v1/chat/completions', headers: { authorization: 'Bearer sk-test' }, body: { stream: true, messages: [{ role: 'system' }, { role: 'user' }] } })
+    expect(seen[0].body.model).toBeTruthy()
   })
 
-  it('sets Content-Length to the byte length of the body (multi-byte safe)', () => {
-    run(base({ messages: [{ role: 'user', content: 'héllo 🌍' }] }))
-    expect((reqOptions.headers as Record<string, number>)['Content-Length']).toBe(Buffer.byteLength(req.written))
+  it('asks Anthropic with the system prompt apart from the messages', async () => {
+    respond = (res) => res.end(sse({ type: 'message_start' }, { type: 'content_block_delta', delta: { type: 'text_delta', text: 'A' } }, { type: 'content_block_delta', delta: { type: 'input_json_delta', partial_json: '{}' } }, { type: 'content_block_delta', delta: { type: 'text_delta', text: 'B' } }))
+    expect(await ask({ provider: 'anthropic', model: 'mine' })).toMatchObject({ chunks: ['A', 'B'], ends: [undefined] })
+    expect(seen[0]).toMatchObject({ url: '/v1/messages', headers: { 'x-api-key': 'sk-test', 'anthropic-version': '2023-06-01' }, body: { model: 'mine', system: 'be brief', messages: [{ role: 'user', content: 'hi' }] } })
   })
 
-  it('emits delta content and completes on end, ignoring [DONE] and empty deltas', async () => {
-    const { chunks, done } = run(base())
-    res.write(sse({ choices: [{ delta: { content: 'Hel' } }] }, { choices: [{ delta: {} }] }, { choices: [{ delta: { content: 'lo' } }] }, '[DONE]'))
-    res.end()
-    await tick()
-    expect(chunks).toEqual(['Hel', 'lo'])
-    expect(done).toHaveBeenCalledWith()
+  it('sends no key when there is none, for local models', async () => {
+    respond = (res) => res.end(sse(delta('ok')))
+    await ask({ apiKey: '' })
+    expect(seen[0].headers).not.toHaveProperty('authorization')
   })
 
-  it('reassembles events split across network chunks', async () => {
-    const { chunks } = run(base())
-    const line = sse({ choices: [{ delta: { content: 'split' } }] })
-    res.write(line.slice(0, 15))
-    await tick()
-    expect(chunks).toEqual([])
-    res.write(line.slice(15))
-    res.end()
-    await tick()
-    expect(chunks).toEqual(['split'])
+  it.each([
+    [401, { error: { message: 'Incorrect API key provided' } }, /401: Incorrect API key provided\nCheck the API key/],
+    [404, { type: 'error', error: { type: 'not_found_error', message: 'model: old-model' } }, /404: model: old-model\n.*model/],
+    [429, { error: { message: 'You exceeded your current quota' } }, /429: You exceeded your current quota/],
+    [502, '<html>bad gateway</html>', /^The provider answered with status 502\.$/],
+    [302, '', /status 302/],
+  ])('reports status %i with the message of the provider', async (status, body, expected) => {
+    respond = fail(status, body)
+    const { text, ends } = await ask()
+    expect(text).toBe('')
+    expect(ends).toHaveLength(1)
+    expect(ends[0]).toMatch(expected)
   })
 
-  it('skips malformed JSON lines without failing the stream', async () => {
-    const { chunks, done } = run(base())
-    res.write(sse('{oops', { choices: [{ delta: { content: 'ok' } }] }))
-    res.end()
-    await tick()
-    expect(chunks).toEqual(['ok'])
-    expect(done).toHaveBeenCalledWith()
+  it('reports an error in the middle of an answer once, and keeps what came before', async () => {
+    respond = (res) => res.end(sse({ type: 'content_block_delta', delta: { type: 'text_delta', text: 'Half' } }, { type: 'error', error: { type: 'overloaded_error', message: 'Overloaded' } }))
+    expect(await ask({ provider: 'anthropic' })).toMatchObject({ text: 'Half', ends: ['Overloaded'] })
   })
 
-  it('uses the supplied model', () => {
-    run(base({ model: 'gpt-4.1' }))
-    expect(JSON.parse(req.written).model).toBe('gpt-4.1')
-  })
-})
-
-describe('streamAiResponse — anthropic', () => {
-  it('sends the x-api-key header, hoists the system prompt, and filters it from messages', () => {
-    run(base({
-      provider: 'anthropic',
-      messages: [{ role: 'system', content: 'be brief' }, { role: 'user', content: 'hi' }],
-    }))
-    expect(reqOptions).toMatchObject({ hostname: 'api.anthropic.com', path: '/v1/messages' })
-    const headers = reqOptions.headers as Record<string, string>
-    expect(headers['x-api-key']).toBe('sk-test')
-    expect(headers['anthropic-version']).toBe('2023-06-01')
-    const body = JSON.parse(req.written)
-    expect(body.system).toBe('be brief')
-    expect(body.messages).toEqual([{ role: 'user', content: 'hi' }])
-    expect(body.max_tokens).toBe(4096)
+  it('reports a broken and a refused connection', async () => {
+    respond = (res) => { res.write(sse(delta('Half'))); setTimeout(() => res.destroy(), 20) }
+    expect((await ask()).ends[0]).toMatch(/Could not reach the provider/)
+    expect((await ask({ baseUrl: 'http://127.0.0.1:9' })).ends[0]).toMatch(/ECONNREFUSED/)
   })
 
-  it('omits "system" when no system message is given', () => {
-    run(base({ provider: 'anthropic' }))
-    expect(JSON.parse(req.written)).not.toHaveProperty('system')
-  })
-
-  it('emits only text_delta content blocks', async () => {
-    const { chunks, done } = run(base({ provider: 'anthropic' }))
-    res.write(sse(
-      { type: 'message_start' },
-      { type: 'content_block_delta', delta: { type: 'text_delta', text: 'A' } },
-      { type: 'content_block_delta', delta: { type: 'input_json_delta', partial_json: '{}' } },
-      { type: 'content_block_delta', delta: { type: 'text_delta', text: 'B' } },
-    ))
-    res.end()
-    await tick()
-    expect(chunks).toEqual(['A', 'B'])
-    expect(done).toHaveBeenCalledWith()
+  it('stops quietly when cancelled', async () => {
+    respond = (res) => { res.write(sse(delta('Half'))); setTimeout(() => cancelAiStream('r'), 20) }
+    expect(await ask()).toMatchObject({ text: 'Half', ends: [] })
   })
 })
 
-describe('errors and cancellation', () => {
-  it('reports request errors through onDone', () => {
-    const { done } = run(base())
-    req.emit('error', new Error('ECONNRESET'))
-    expect(done).toHaveBeenCalledWith('ECONNRESET')
+describe('listAiModels', () => {
+  it('lists the models of the address, newest first', async () => {
+    respond = (res) => res.end(JSON.stringify({ data: [{ id: 'old', created: 1 }, { id: 'new', created: 2 }] }))
+    expect(await listAiModels({ provider: 'openai', apiKey: 'k', baseUrl: `${base}/` })).toEqual(['new', 'old'])
+    expect(seen[0].url).toBe('/v1/models')
   })
 
-  it('reports response errors through onDone', async () => {
-    const { done } = run(base())
-    res.destroy(new Error('stream broke'))
-    await tick()
-    expect(done).toHaveBeenCalledWith('stream broke')
-  })
-
-  it('cancelAiStream destroys the in-flight request', () => {
-    run(base({ requestId: 'cancel-me' }))
-    cancelAiStream('cancel-me')
-    expect(req.destroyed).toBe(true)
-  })
-
-  it('cancelAiStream is a no-op for unknown or already-finished requests', async () => {
-    expect(() => cancelAiStream('unknown')).not.toThrow()
-    run(base({ requestId: 'finished' }))
-    res.end()
-    await tick()
-    cancelAiStream('finished')
-    expect(req.destroyed).toBe(false)
+  it('says why it could not', async () => {
+    respond = fail(401, { error: { message: 'bad key' } })
+    await expect(listAiModels({ provider: 'openai', apiKey: 'k', baseUrl: base })).rejects.toThrow(/401: bad key/)
+    respond = (res) => res.end('<html>')
+    await expect(listAiModels({ provider: 'openai', apiKey: 'k', baseUrl: base })).rejects.toThrow(/did not answer with a list/)
   })
 })

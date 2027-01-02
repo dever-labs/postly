@@ -1,5 +1,6 @@
 import { ipcMain } from 'electron'
 import { queryAll, queryOne, run } from '../database'
+import { sameAiTarget } from '../../shared/ai'
 import { parseProxySettings, toPublicProxySettings } from '../services/proxy'
 
 const DEFAULTS = {
@@ -56,6 +57,8 @@ function mergeSecretSettings(key: string, incoming: unknown, existingRaw: string
 
     delete next[flagName(field)]
   }
+  // Checked here and not only in the window, so that the saved key can never be sent to another address
+  if (key === 'ai' && !(incoming as { apiKey?: string }).apiKey && !sameAiTarget(next, existing)) next.apiKey = ''
   return next
 }
 
