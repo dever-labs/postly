@@ -276,7 +276,9 @@ export interface GeneralSettings {
 
 export interface AiSettings {
   provider: 'openai' | 'anthropic'
+  /** Only set when saving a new key; the stored key stays in the main process. */
   apiKey: string
+  hasApiKey?: boolean
   model: string
 }
 

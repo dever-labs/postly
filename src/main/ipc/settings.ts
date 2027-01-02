@@ -14,6 +14,7 @@ const SECRET_FIELDS: Record<string, string[]> = {
   backstage: ['token'],
   github: ['token', 'clientSecret'],
   gitlab: ['token'],
+  ai: ['apiKey'],
 }
 
 function flagName(field: string): string {
