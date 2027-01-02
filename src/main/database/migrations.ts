@@ -101,6 +101,8 @@ export const migrations: string[] = [
     created_at INTEGER NOT NULL,
     updated_at INTEGER NOT NULL
   )`,
+  // Sign-ins from before sources became integrations. Nothing uses them, so their tokens should not stay
+  `DELETE FROM settings WHERE key IN ('backstage', 'github', 'gitlab')`,
 ]
 
 /*

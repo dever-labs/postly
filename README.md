@@ -75,7 +75,7 @@ Collections from each source appear as separate groups in the sidebar. `*.postly
 - **Save and preview responses** — Save writes the exact response bytes to a file (binary payloads are never round-tripped through text), suggesting a name from `Content-Disposition` or the URL with an extension from `Content-Type`. Binary responses show a notice instead of garbage, images get an offline Preview, and bodies over 5 MB show only their start (with a notice) while Save still writes everything. Copy copies the text of the active tab. Bodies over 100 MB are shown truncated and cannot be saved
 - Resizable sidebar and response panel, with the response below or beside the request
 - Search and filter across all collections
-- Dark and light theme
+- Dark and light theme, zoom (Ctrl/Cmd and +, − or 0) and adjustable text size in editors
 - Breadcrumb navigation (Source › Collection › Group › Request)
 
 ### Automatic Updates

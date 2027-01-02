@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webFrame } from 'electron'
 
 interface UpdaterEventData {
   type: string
@@ -86,29 +86,6 @@ const api = {
       upsert: (data: { envId: string; key: string; value: string; isSecret?: boolean; id?: string }) => ipcRenderer.invoke('postly:env-vars:upsert', data),
       delete: (data: { id: string }) => ipcRenderer.invoke('postly:env-vars:delete', data),
     },
-  },
-  backstage: {
-    sync: () => ipcRenderer.invoke('postly:backstage:sync'),
-    auth: (data: { baseUrl: string; provider: string }) => ipcRenderer.invoke('postly:backstage:auth', data),
-    disconnect: () => ipcRenderer.invoke('postly:backstage:disconnect'),
-  },
-  github: {
-    sync: () => ipcRenderer.invoke('postly:github:sync'),
-    listBranches: (data: { owner: string; repo: string }) => ipcRenderer.invoke('postly:github:branches:list', data),
-    createBranch: (data: { owner: string; repo: string; newBranch: string; fromBranch: string }) => ipcRenderer.invoke('postly:github:branch:create', data),
-    commit: (data: unknown) => ipcRenderer.invoke('postly:github:commit', data),
-    diff: (data: { requestId: string }) => ipcRenderer.invoke('postly:github:diff', data),
-    oauth: (data: { baseUrl: string; clientId: string; clientSecret: string }) => ipcRenderer.invoke('postly:github:oauth', data),
-    disconnect: () => ipcRenderer.invoke('postly:github:disconnect'),
-  },
-  gitlab: {
-    sync: () => ipcRenderer.invoke('postly:gitlab:sync'),
-    listBranches: (data: { projectId: string }) => ipcRenderer.invoke('postly:gitlab:branches:list', data),
-    createBranch: (data: { projectId: string; newBranch: string; fromBranch: string }) => ipcRenderer.invoke('postly:gitlab:branch:create', data),
-    commit: (data: unknown) => ipcRenderer.invoke('postly:gitlab:commit', data),
-    diff: (data: { requestId: string }) => ipcRenderer.invoke('postly:gitlab:diff', data),
-    oauth: (data: { baseUrl: string; clientId: string }) => ipcRenderer.invoke('postly:gitlab:oauth', data),
-    disconnect: () => ipcRenderer.invoke('postly:gitlab:disconnect'),
   },
   settings: {
     get: (data: { key: string }) => ipcRenderer.invoke('postly:settings:get', data),
@@ -252,6 +229,7 @@ const api = {
     },
   },
   window: {
+    setZoom: (factor: number) => webFrame.setZoomFactor(factor),
     setTheme: (theme: 'dark' | 'light' | 'system') => ipcRenderer.invoke('postly:window:set-theme', theme),
     minimize: () => ipcRenderer.invoke('postly:window:minimize'),
     maximize: () => ipcRenderer.invoke('postly:window:maximize'),
