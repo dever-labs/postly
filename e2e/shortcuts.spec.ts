@@ -2,6 +2,7 @@ import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import type { Page } from '@playwright/test'
 import { test, expect } from './fixtures'
+import { SHORTCUTS } from '../src/renderer/src/lib/shortcuts'
 
 async function getUnsavedCount(window: Page): Promise<number> {
   const badge = window.getByTestId('working-set-unsaved')
@@ -78,7 +79,7 @@ test.describe('Keyboard shortcuts', () => {
     await window.keyboard.press('Control+/')
     const sheet = window.getByTestId('shortcut-sheet')
     await expect(sheet).toBeVisible()
-    await expect(sheet.getByTestId('shortcut-row')).toHaveCount(15)
+    await expect(sheet.getByTestId('shortcut-row')).toHaveCount(new Set(SHORTCUTS.map((s) => s.id)).size)
     await expect(sheet).toContainText('Send request')
     await window.keyboard.press('Escape')
     await expect(sheet).toHaveCount(0)
