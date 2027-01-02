@@ -181,6 +181,7 @@ function FormDataEditor({ pairs, onChange }: { pairs: KeyValuePair[]; onChange: 
 }
 
 export const BodyTab = React.memo(function BodyTab({ bodyType, bodyContent, onTypeChange, onContentChange }: BodyTabProps) {
+  const fontSize = useUIStore((s) => s.editorFontSize)
   const theme = useUIStore((s) => s.theme)
   const fileInputRef = useRef<HTMLInputElement>(null)
   const gqlQueryRef = useRef<HTMLDivElement>(null)
@@ -244,7 +245,7 @@ export const BodyTab = React.memo(function BodyTab({ bodyType, bodyContent, onTy
 
   const monacoOptions = {
     minimap: { enabled: false },
-    fontSize: 12,
+    fontSize,
     lineNumbers: 'off' as const,
     scrollBeyondLastLine: false,
     wordWrap: 'on' as const,

@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer } from 'electron'
+import { contextBridge, ipcRenderer, webFrame } from 'electron'
 
 interface UpdaterEventData {
   type: string
@@ -252,6 +252,7 @@ const api = {
     },
   },
   window: {
+    setZoom: (factor: number) => webFrame.setZoomFactor(factor),
     setTheme: (theme: 'dark' | 'light' | 'system') => ipcRenderer.invoke('postly:window:set-theme', theme),
     minimize: () => ipcRenderer.invoke('postly:window:minimize'),
     maximize: () => ipcRenderer.invoke('postly:window:maximize'),

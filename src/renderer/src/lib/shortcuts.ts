@@ -17,6 +17,8 @@ export interface Combo {
   mod?: boolean
   shift?: boolean
   alt?: boolean
+  /** Another way to type the same key, such as on other keyboard layouts. Not shown. */
+  alias?: boolean
 }
 
 export interface ShortcutDef {
@@ -31,6 +33,7 @@ export type ShortcutId =
   | 'send' | 'cancel' | 'new-request' | 'duplicate' | 'save' | 'undo' | 'focus-url'
   | 'palette' | 'back' | 'forward' | 'help' | 'settings' | 'focus-search'
   | 'prev-request' | 'next-request' | 'toggle-sidebar' | 'environment'
+  | 'zoom-in' | 'zoom-out' | 'zoom-reset'
 
 export const SHORTCUTS: ShortcutDef[] = [
   { id: 'send', label: 'Send request', group: 'Requests', scope: 'app', combos: [{ key: 'Enter', mod: true }] },
@@ -49,6 +52,10 @@ export const SHORTCUTS: ShortcutDef[] = [
   { id: 'back', label: 'Back', group: 'Navigation', scope: 'idle', combos: [{ key: 'ArrowLeft', alt: true }] },
   { id: 'forward', label: 'Forward', group: 'Navigation', scope: 'idle', combos: [{ key: 'ArrowRight', alt: true }] },
   { id: 'settings', label: 'Open settings', group: 'General', scope: 'app', combos: [{ key: ',', mod: true }] },
+  // The + needs Shift on some keyboards and not on others
+  { id: 'zoom-in', label: 'Zoom in', group: 'General', scope: 'global', combos: [{ key: '+', mod: true }, { key: '+', mod: true, shift: true, alias: true }, { key: '=', mod: true, alias: true }] },
+  { id: 'zoom-out', label: 'Zoom out', group: 'General', scope: 'global', combos: [{ key: '-', mod: true }] },
+  { id: 'zoom-reset', label: 'Normal size', group: 'General', scope: 'global', combos: [{ key: '0', mod: true }] },
   { id: 'help', label: 'Keyboard shortcuts', group: 'General', scope: 'app', combos: [{ key: '/', mod: true }] },
   // `?` is a typed character, so it only works when nothing is focused for typing
   { id: 'help', label: 'Keyboard shortcuts', group: 'General', scope: 'idle', combos: [{ key: '?', shift: true }] },
@@ -101,7 +108,7 @@ export function formatCombo(combo: Combo, isMac: boolean): string {
 
 /** Display strings for a shortcut, one per combo. */
 export function shortcutLabels(id: ShortcutId, isMac: boolean): string[] {
-  return SHORTCUTS.filter((s) => s.id === id).flatMap((s) => s.combos.map((c) => formatCombo(c, isMac)))
+  return SHORTCUTS.filter((s) => s.id === id).flatMap((s) => s.combos.filter((c) => !c.alias).map((c) => formatCombo(c, isMac)))
 }
 
 /** One row per shortcut id (alternative combos are merged), grouped for the cheat-sheet. */
