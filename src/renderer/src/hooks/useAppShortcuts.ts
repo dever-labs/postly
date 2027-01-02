@@ -1,4 +1,5 @@
 import { useShortcut } from '@/hooks/useShortcuts'
+import { duplicateOpenRequest } from '@/lib/duplicateActions'
 import { createRequestInContext } from '@/lib/requestActions'
 import { useNavigationStore } from '@/store/navigation'
 import { useRequestsStore } from '@/store/requests'
@@ -50,6 +51,8 @@ export function useAppShortcuts(): void {
   })
 
   useShortcut('new-request', () => { void createRequestInContext(); return true })
+
+  useShortcut('duplicate', () => duplicateOpenRequest())
 
   useShortcut('focus-url', () => {
     const input = document.querySelector<HTMLInputElement>('[data-testid="url-input"]')

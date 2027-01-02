@@ -1,4 +1,4 @@
-import { ChevronRight, Command, Keyboard, Globe, Settings, RefreshCw, Plus, Check, Terminal } from 'lucide-react'
+import { ChevronRight, Command, Keyboard, Globe, Settings, RefreshCw, Plus, Check, Copy, Terminal } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useModalFocus } from '@/hooks/useModalFocus'
 import { Badge } from '@/components/ui/Badge'
@@ -12,12 +12,13 @@ import { useShortcutHelpStore } from '@/store/shortcutHelp'
 import { useUIStore } from '@/store/ui'
 import { useWorkingSetStore } from '@/store/workingSet'
 import { useShortcut } from '@/hooks/useShortcuts'
+import { duplicateOpenRequest } from '@/lib/duplicateActions'
 import { createRequestInContext } from '@/lib/requestActions'
 import { buildItems, searchItems, ACTIONS, type PaletteItem } from '@/lib/palette'
 import { shortcutLabels, type ShortcutId } from '@/lib/shortcuts'
 import { cn } from '@/lib/utils'
 
-const ACTION_SHORTCUTS: Record<string, ShortcutId> = { 'open-settings': 'settings', 'new-request': 'new-request', 'show-shortcuts': 'help' }
+const ACTION_SHORTCUTS: Record<string, ShortcutId> = { 'open-settings': 'settings', 'new-request': 'new-request', 'duplicate-request': 'duplicate', 'show-shortcuts': 'help' }
 
 const METHOD_COLORS: Record<string, 'green' | 'yellow' | 'blue' | 'red' | 'orange' | 'purple' | 'grey'> = {
   GET: 'green', POST: 'yellow', PUT: 'blue', DELETE: 'red', PATCH: 'orange', HEAD: 'purple', OPTIONS: 'grey',
@@ -27,7 +28,7 @@ function ItemIcon({ item }: { item: PaletteItem }) {
   if (item.kind === 'request') {
     return <Badge variant={METHOD_COLORS[item.method ?? ''] ?? 'grey'} className="w-14 shrink-0 justify-center font-mono text-[10px]">{item.method ?? 'GET'}</Badge>
   }
-  const Icon = item.id === 'open-settings' ? Settings : item.id === 'show-shortcuts' ? Keyboard : item.id === 'import-curl' ? Terminal : item.id === 'check-updates' ? RefreshCw : item.kind === 'environment' ? Globe : Plus
+  const Icon = item.id === 'open-settings' ? Settings : item.id === 'show-shortcuts' ? Keyboard : item.id === 'import-curl' ? Terminal : item.id === 'check-updates' ? RefreshCw : item.id === 'duplicate-request' ? Copy : item.kind === 'environment' ? Globe : Plus
   return <span className="flex w-14 shrink-0 justify-center text-th-text-subtle"><Icon className="h-3.5 w-3.5" /></span>
 }
 
@@ -87,6 +88,8 @@ function PaletteDialog({ onClose }: { onClose: () => void }) {
       await window.api.updater.check()
     } else if (item.id === 'new-request') {
       await createRequestInContext()
+    } else if (item.id === 'duplicate-request') {
+      if (!duplicateOpenRequest()) ui.addToast('Open a request first', 'info')
     } else if (item.id === 'import-curl') {
       useCurlImportStore.getState().show()
     } else if (item.id === 'show-shortcuts') {

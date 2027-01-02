@@ -219,6 +219,7 @@ export function RequestEditor() {
         )}
         <input
           className="no-drag -mx-1.5 cursor-text rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-medium text-th-text-primary placeholder:text-th-text-faint outline-hidden transition-colors hover:border-th-border hover:bg-th-surface-hover focus:border-th-border-strong focus:bg-th-surface"
+          data-testid="request-name-input"
           placeholder="Request name"
           value={editingRequest.name}
           onChange={(e) => updateField('name', e.target.value)}

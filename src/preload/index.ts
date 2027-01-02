@@ -11,6 +11,7 @@ interface UpdaterEventData {
 
 const api = {
   folders: {
+    duplicate: (data: { id: string }) => ipcRenderer.invoke('postly:folders:duplicate', data),
     list: () => ipcRenderer.invoke('postly:folders:list'),
     create: (data: { parentId?: string; name: string; source?: string; integrationId?: string }) => ipcRenderer.invoke('postly:folders:create', data),
     delete: (data: { id: string; commitMessage?: string }) => ipcRenderer.invoke('postly:folders:delete', data),
@@ -40,6 +41,7 @@ const api = {
     create: (data: { folderId: string; name?: string; method?: string }) => ipcRenderer.invoke('postly:requests:create', data),
     update: (data: { id: string; [key: string]: unknown }) => ipcRenderer.invoke('postly:requests:update', data),
     delete: (data: { id: string }) => ipcRenderer.invoke('postly:requests:delete', data),
+    duplicate: (data: { id: string }) => ipcRenderer.invoke('postly:requests:duplicate', data),
     restore: (data: { id: string }) => ipcRenderer.invoke('postly:requests:restore', data),
     markDirty: (data: { id: string; isDirty: boolean }) => ipcRenderer.invoke('postly:requests:mark-dirty', data),
   },
@@ -76,6 +78,7 @@ const api = {
     create: (data: { name: string }) => ipcRenderer.invoke('postly:environments:create', data),
     rename: (data: { id: string; name: string }) => ipcRenderer.invoke('postly:environments:rename', data),
     delete: (data: { id: string }) => ipcRenderer.invoke('postly:environments:delete', data),
+    duplicate: (data: { id: string }) => ipcRenderer.invoke('postly:environments:duplicate', data),
     setActive: (data: { id: string }) => ipcRenderer.invoke('postly:environments:set-active', data),
     vars: {
       list: (data: { envId: string }) => ipcRenderer.invoke('postly:env-vars:list', data),

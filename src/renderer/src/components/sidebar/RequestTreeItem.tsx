@@ -1,5 +1,5 @@
 import React, { useState } from 'react'
-import { GripVertical, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
+import { Copy, GripVertical, MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import type { Request } from '@/types'
@@ -8,6 +8,7 @@ import { useUIStore } from '@/store/ui'
 import { AiActionButton } from '@/components/ai/AiActionButton'
 import { MenuItem, RowMenu } from '@/components/ui/RowMenu'
 import { useTreeItem } from '@/components/ui/Tree'
+import { canDuplicateInside, duplicateRequest } from '@/lib/duplicateActions'
 import { cn } from '@/lib/utils'
 import { useCollectionsStore } from '@/store/collections'
 import { getRootCollection } from '@/lib/folder-tree'
@@ -145,6 +146,9 @@ export function RequestTreeItem({ request, isActive, onClick, onDelete, dndId, l
           />
           <div className="border-t border-th-border mx-2" />
           <MenuItem icon={<Pencil className="h-3.5 w-3.5" />} onClick={(e) => { e.stopPropagation(); setMenuOpen(false); setRenaming(true) }}>Rename</MenuItem>
+          {canDuplicateInside(request.folderId) && (
+            <MenuItem icon={<Copy className="h-3.5 w-3.5" />} onClick={(e) => { e.stopPropagation(); setMenuOpen(false); void duplicateRequest(request.id) }}>Duplicate</MenuItem>
+          )}
           <MenuItem danger icon={<Trash2 className="h-3.5 w-3.5" />} onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onDelete() }}>Delete</MenuItem>
         </RowMenu>
       )}
