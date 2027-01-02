@@ -59,6 +59,24 @@ describe('settings IPC secret handling', () => {
     })
   })
 
+  it('never returns the AI key, and keeps it when other AI settings are saved', async () => {
+    const stored = JSON.stringify({ provider: 'openai', apiKey: 'sk-secret', model: '' })
+    mockQueryOne.mockReturnValue({ value: stored })
+    mockQueryAll.mockReturnValue([{ key: 'ai', value: stored }])
+    const shown = { provider: 'openai', apiKey: '', hasApiKey: true, model: '' }
+
+    expect(await handlers['postly:settings:get'](null, { key: 'ai' })).toEqual({ data: shown })
+    expect((await handlers['postly:settings:get-all'](null) as { data: { ai: unknown } }).data.ai).toEqual(shown)
+
+    const saved = async (value: object) => {
+      await handlers['postly:settings:set'](null, { key: 'ai', value })
+      return JSON.parse((mockRun.mock.calls.at(-1) as [string, string[]])[1][1]) as unknown
+    }
+    expect(await saved({ ...shown, model: 'm' })).toEqual({ provider: 'openai', apiKey: 'sk-secret', model: 'm' })
+    expect(await saved({ ...shown, apiKey: 'sk-new' })).toEqual({ provider: 'openai', apiKey: 'sk-new', model: '' })
+    expect(await saved({ provider: 'anthropic', apiKey: '', hasApiKey: false, model: '' })).toEqual({ provider: 'anthropic', apiKey: '', model: '' })
+  })
+
   it('preserves a stored secret when the renderer sends the redacted shape back', async () => {
     mockQueryOne.mockReturnValue({
       value: JSON.stringify({ baseUrl: 'https://github.com', clientSecret: 'secret', token: 'oauth-token', orgs: ['acme'] }),

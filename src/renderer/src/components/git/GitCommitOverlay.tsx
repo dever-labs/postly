@@ -38,7 +38,7 @@ export function GitCommitOverlay() {
     : null
 
   const isDelete = action?.type === 'delete-collection'
-  const hasAi = !!(ai?.apiKey?.trim())
+  const hasAi = !!ai?.hasApiKey
 
   useEffect(() => {
     if (!action) return

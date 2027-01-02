@@ -14,8 +14,7 @@ interface Props {
 }
 
 export function AiActionButton({ onClick, label = 'Build with AI', className, variant = 'icon' }: Props) {
-  const apiKey = useSettingsStore((s) => s.ai?.apiKey)
-  const configured = Boolean(apiKey?.trim())
+  const configured = useSettingsStore((s) => Boolean(s.ai?.hasApiKey))
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation()

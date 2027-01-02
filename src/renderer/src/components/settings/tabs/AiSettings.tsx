@@ -8,8 +8,10 @@ const ANTHROPIC_MODELS = ['claude-3-5-sonnet-20241022', 'claude-3-5-haiku-202410
 export function AiSettings() {
   const aiSettings = useSettingsStore((s) => s.ai)
   const save = useSettingsStore((s) => s.save)
+  const load = useSettingsStore((s) => s.load)
   const [provider, setProvider] = useState<string>(aiSettings?.provider ?? 'openai')
-  const [apiKey, setApiKey] = useState<string>(aiSettings?.apiKey ?? '')
+  const [apiKey, setApiKey] = useState('')
+  const [hasApiKey, setHasApiKey] = useState(Boolean(aiSettings?.hasApiKey))
   const [model, setModel] = useState<string>(aiSettings?.model ?? '')
   const [showKey, setShowKey] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -17,13 +19,16 @@ export function AiSettings() {
   useEffect(() => {
     if (aiSettings) {
       setProvider(aiSettings.provider ?? 'openai')
-      setApiKey(aiSettings.apiKey ?? '')
+      setApiKey('')
+      setHasApiKey(Boolean(aiSettings.hasApiKey))
       setModel(aiSettings.model ?? '')
     }
   }, [aiSettings])
 
   const handleSave = async () => {
-    await save('ai', { provider, apiKey, model })
+    await save('ai', { provider, apiKey: apiKey.trim(), hasApiKey, model })
+    // Reads back what is stored, which never includes the key itself
+    await load()
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
@@ -45,7 +50,14 @@ export function AiSettings() {
           {(['openai', 'anthropic'] as const).map((p) => (
             <button
               key={p}
-              onClick={() => { setProvider(p); setModel('') }}
+              onClick={() => {
+                if (p === provider) return
+                setProvider(p)
+                setModel('')
+                // A key belongs to one provider and must not be sent to the other
+                setApiKey('')
+                setHasApiKey(p === aiSettings?.provider && Boolean(aiSettings.hasApiKey))
+              }}
               className={`flex-1 rounded-md border px-4 py-2 text-sm transition-colors focus:outline-hidden ${
                 provider === p
                   ? 'border-blue-500 bg-blue-500/10 text-blue-400 light:text-blue-800'
@@ -68,7 +80,8 @@ export function AiSettings() {
             type={showKey ? 'text' : 'password'}
             value={apiKey}
             onChange={(e) => setApiKey(e.target.value)}
-            placeholder={`Enter your ${provider === 'openai' ? 'OpenAI' : 'Anthropic'} API key`}
+            aria-label="API key"
+            placeholder={hasApiKey ? 'A key is saved. Type to replace it.' : `Enter your ${provider === 'openai' ? 'OpenAI' : 'Anthropic'} API key`}
             className="w-full rounded-md border border-th-border bg-th-surface px-3 py-2 pr-10 text-sm text-th-text-primary placeholder:text-th-text-faint focus:border-th-border-strong focus:outline-hidden"
           />
           <button aria-label={showKey ? 'Hide API key' : 'Show API key'}
@@ -78,6 +91,14 @@ export function AiSettings() {
             {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
           </button>
         </div>
+        {hasApiKey && (
+          <button
+            onClick={() => { setApiKey(''); setHasApiKey(false) }}
+            className="self-start text-xs text-th-text-subtle underline hover:text-th-text-primary"
+          >
+            Remove saved key
+          </button>
+        )}
         <p className="text-xs text-th-text-faint">Stored locally. Never sent to anyone other than the selected AI provider.</p>
       </div>
 
