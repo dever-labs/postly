@@ -120,6 +120,44 @@ function referencesFolders(table: string): boolean {
   return (r[0]?.values.length ?? 0) > 0
 }
 
+/**
+ * Moves collections and groups, from before they were merged into folders, over once. The old tables are
+ * dropped afterwards: copying them again at every start brought deleted collections back.
+ */
+function copyLegacyFolders(): void {
+  const columns = `id, parent_id, name, description, source, source_meta, integration_id, auth_type, auth_config,
+    ssl_verification, hidden, collapsed, sort_order, created_at, updated_at`
+  // Requests move from groups to folders in the same step, so these show whether it was done before
+  const copied = hasColumn('requests', 'folder_id')
+  // Old databases can refer to integrations and collections that are gone, which must not stop the app from opening
+  db.run('PRAGMA foreign_keys = OFF')
+  try {
+    if (!copied && tableExists('collections')) {
+      db.run(`
+        INSERT OR IGNORE INTO folders (${columns})
+        SELECT id, NULL, name, COALESCE(description, ''), source, source_meta,
+          (SELECT i.id FROM integrations i WHERE i.id = collections.integration_id),
+          COALESCE(auth_type, 'none'), COALESCE(auth_config, '{}'), COALESCE(ssl_verification, 'inherit'),
+          0, COALESCE(collapsed, 0), 0, created_at, updated_at
+        FROM collections
+      `)
+    }
+    if (!copied && tableExists('groups')) {
+      db.run(`
+        INSERT OR IGNORE INTO folders (${columns})
+        SELECT id, collection_id, name, COALESCE(description, ''), 'local', NULL, NULL,
+          COALESCE(auth_type, 'none'), COALESCE(auth_config, '{}'), COALESCE(ssl_verification, 'inherit'),
+          hidden, collapsed, sort_order, created_at, updated_at
+        FROM groups
+      `)
+    }
+    db.run('DROP TABLE IF EXISTS groups')
+    db.run('DROP TABLE IF EXISTS collections')
+  } finally {
+    db.run('PRAGMA foreign_keys = ON')
+  }
+}
+
 function recreateDraftTables(): void {
   db.run('PRAGMA foreign_keys = OFF')
   try {
@@ -221,51 +259,7 @@ function runMigrations(): void {
     updated_at INTEGER NOT NULL
   )`)
 
-  if (tableExists('collections')) {
-    db.run(`
-      INSERT OR IGNORE INTO folders
-      SELECT
-        id,
-        NULL AS parent_id,
-        name,
-        COALESCE(description, ''),
-        source,
-        source_meta,
-        integration_id,
-        COALESCE(auth_type, 'none'),
-        COALESCE(auth_config, '{}'),
-        COALESCE(ssl_verification, 'inherit'),
-        0,
-        COALESCE(collapsed, 0),
-        0,
-        created_at,
-        updated_at
-      FROM collections
-    `)
-  }
-
-  if (tableExists('groups')) {
-    db.run(`
-      INSERT OR IGNORE INTO folders
-      SELECT
-        id,
-        collection_id AS parent_id,
-        name,
-        COALESCE(description, ''),
-        'local',
-        NULL,
-        NULL,
-        COALESCE(auth_type, 'none'),
-        COALESCE(auth_config, '{}'),
-        COALESCE(ssl_verification, 'inherit'),
-        hidden,
-        collapsed,
-        sort_order,
-        created_at,
-        updated_at
-      FROM groups
-    `)
-  }
+  copyLegacyFolders()
 
   if (!hasColumn('requests', 'folder_id') && hasColumn('requests', 'group_id')) {
     db.run('PRAGMA foreign_keys = OFF')
