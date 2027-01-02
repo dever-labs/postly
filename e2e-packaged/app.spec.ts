@@ -92,11 +92,6 @@ test.describe.serial('Packaged app', () => {
     expect(problems).toEqual([])
   })
 
-  test('has a menu on macOS only, where copy and paste need it', async () => {
-    const roles = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((i) => i.role?.toLowerCase()) ?? null)
-    expect(roles).toEqual(process.platform === 'darwin' ? ['appmenu', 'editmenu', 'windowmenu'] : null)
-  })
-
   test('exits a second launch with a postly:// link and keeps the first window', async () => {
     test.skip(process.platform === 'darwin', 'macOS delivers links as an event, not as a second launch')
     const second = spawn(packagedBinary(), [...flags, 'postly://not-a-valid-link'], { env, stdio: 'ignore' })

@@ -37,3 +37,8 @@ test('zoom and editor text size can be changed and are remembered', async ({ win
     await reloadApp(window)
   }
 })
+
+test('there is a menu on macOS only, where copy and paste need it', async ({ electronApp }) => {
+  const roles = await electronApp.evaluate(({ Menu }) => Menu.getApplicationMenu()?.items.map((i) => i.role?.toLowerCase()) ?? null)
+  expect(roles).toEqual(process.platform === 'darwin' ? ['appmenu', 'editmenu', 'windowmenu'] : null)
+})
