@@ -293,7 +293,7 @@ describe('ResponseViewer — JSON filter', () => {
     render(<ResponseViewer />)
     await user.click(input())
     await user.paste(path)
-    expect((await screen.findByText(new RegExp(message.replace(/[$.]/g, '\\$&')))).textContent).toContain('Showing the whole response')
+    expect((await screen.findByText(/Showing the whole response/)).textContent).toContain(message)
     expect(shown()).toBe(body)
     expect(screen.queryByRole('button', { name: 'Extract to variable' })).toBeNull()
   })
