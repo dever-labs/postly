@@ -479,8 +479,11 @@ async function runRequest(
     }
   } catch (err: unknown) {
     const duration = Date.now() - start
-    const rawMessage = err instanceof Error ? err.message : String(err)
     const code = (err as { code?: string } | null)?.code
+    // When every address of a host fails, Node reports the reasons separately and leaves the message empty
+    const reasons = (err as { errors?: Error[]; cause?: { errors?: Error[] } } | null)
+    const firstReason = (reasons?.errors ?? reasons?.cause?.errors)?.[0]?.message
+    const rawMessage = (err instanceof Error ? err.message : String(err)) || firstReason || code || 'Unknown error'
     const isTimeout = (code === 'ECONNABORTED' || code === 'ETIMEDOUT') && /timeout/i.test(rawMessage)
     const message = isTimeout && connectState.connecting ? `Connect timeout: no connection after ${timeout}ms` : rawMessage
     const shown = proxy ? describeProxyError(message, proxy) : message
