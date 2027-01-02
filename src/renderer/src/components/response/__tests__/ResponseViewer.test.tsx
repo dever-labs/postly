@@ -5,14 +5,12 @@ import userEvent from '@testing-library/user-event'
 import React from 'react'
 import type { HttpResponse } from '@/types'
 
-// ── Store mock ────────────────────────────────────────────────────────────────
+// ── Store state ────────────────────────────────────────────────────────────────
 
-const storeMock = { response: null as HttpResponse | null, isLoading: false }
-
-vi.mock('@/store/requests', () => ({
-  useRequestsStore: (selector?: (s: typeof storeMock) => unknown) =>
-    selector ? selector(storeMock) : storeMock,
-}))
+const storeMock = {
+  set response(response: HttpResponse | null) { useRequestsStore.setState({ response }) },
+  set isLoading(isLoading: boolean) { useRequestsStore.setState({ isLoading }) },
+}
 
 // ── Heavy child component mocks ───────────────────────────────────────────────
 // These pull in Monaco or other complex dependencies not needed for these tests.
@@ -36,6 +34,7 @@ vi.mock('@/components/response/ResponseStatus', () => ({
 }))
 
 import { ResponseViewer } from '../ResponseViewer'
+import { useRequestsStore } from '@/store/requests'
 import { useUIStore } from '@/store/ui'
 
 function makeResponse(overrides: Partial<HttpResponse> = {}): HttpResponse {
@@ -52,9 +51,10 @@ function makeResponse(overrides: Partial<HttpResponse> = {}): HttpResponse {
 }
 
 afterEach(() => {
+  cleanup()
+  useRequestsStore.setState({ responseTab: 'pretty' })
   storeMock.response = null
   storeMock.isLoading = false
-  cleanup()
 })
 
 // ── Loading state ─────────────────────────────────────────────────────────────

@@ -7,6 +7,7 @@ import { WindowControls } from './components/layout/WindowControls'
 import { SettingsModal } from './components/settings/SettingsModal'
 import { GitCommitOverlay } from './components/git/GitCommitOverlay'
 import { DeleteCollectionOverlay } from './components/collections/DeleteCollectionOverlay'
+import { ConfirmDialog } from './components/ui/ConfirmDialog'
 import { Toaster } from './components/ui/Toast'
 import { TooltipProvider } from './components/ui/Tooltip'
 import { UpdateNotification } from './components/update/UpdateNotification'
@@ -58,6 +59,7 @@ export default function App(): React.ReactElement {
         <CurlImportDialog />
         <ShortcutCheatSheet />
         <DeleteCollectionOverlay />
+        <ConfirmDialog />
         <Toaster />
       </div>
     </TooltipProvider>

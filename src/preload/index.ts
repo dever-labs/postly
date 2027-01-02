@@ -40,6 +40,7 @@ const api = {
     create: (data: { folderId: string; name?: string; method?: string }) => ipcRenderer.invoke('postly:requests:create', data),
     update: (data: { id: string; [key: string]: unknown }) => ipcRenderer.invoke('postly:requests:update', data),
     delete: (data: { id: string }) => ipcRenderer.invoke('postly:requests:delete', data),
+    restore: (data: { id: string }) => ipcRenderer.invoke('postly:requests:restore', data),
     markDirty: (data: { id: string; isDirty: boolean }) => ipcRenderer.invoke('postly:requests:mark-dirty', data),
   },
   response: {
@@ -246,7 +247,7 @@ const api = {
     },
   },
   window: {
-    setTheme: (theme: 'dark' | 'light') => ipcRenderer.invoke('postly:window:set-theme', theme),
+    setTheme: (theme: 'dark' | 'light' | 'system') => ipcRenderer.invoke('postly:window:set-theme', theme),
     minimize: () => ipcRenderer.invoke('postly:window:minimize'),
     maximize: () => ipcRenderer.invoke('postly:window:maximize'),
     close: () => ipcRenderer.invoke('postly:window:close'),

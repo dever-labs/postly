@@ -47,6 +47,7 @@ export async function initDatabase(): Promise<void> {
 
   db.run('PRAGMA foreign_keys = ON')
   runMigrations()
+  deleteOrphans()
   // is_dirty for local requests is an in-session editor flag — reset on startup.
   // Git-sourced requests keep is_dirty as "uncommitted to git" across restarts.
   db.run(`
@@ -70,6 +71,26 @@ export async function initDatabase(): Promise<void> {
   // A full export + encrypt + write scales with DB size; skip it when startup changed nothing.
   if (needsPersist || totalChanges() !== changesBefore || schemaVersion() !== schemaBefore) persistDb()
   encryptWhenPossible()
+}
+
+/**
+ * Removes what was left behind by deletes while foreign keys were off: content of deleted folders and
+ * environments, including secret variables. Nothing in the app can show these rows.
+ */
+function deleteOrphans(): void {
+  const owners = [
+    ['folders', 'parent_id', 'folders'],
+    ['requests', 'folder_id', 'folders'],
+    ['request_drafts', 'request_id', 'requests'],
+    ['collection_drafts', 'collection_id', 'folders'],
+    ['group_drafts', 'group_id', 'folders'],
+    ['env_vars', 'env_id', 'environments'],
+    ['env_drafts', 'env_id', 'environments'],
+  ]
+  for (const [table, column, owner] of owners) {
+    db.run(`DELETE FROM ${table} WHERE ${column} IS NOT NULL AND ${column} NOT IN (SELECT id FROM ${owner})`)
+  }
+  db.run("DELETE FROM variables WHERE scope = 'collection' AND owner_id NOT IN (SELECT id FROM folders)")
 }
 
 function encryptNow(): void {
@@ -118,6 +139,44 @@ function addColumnIfMissing(table: string, col: string, definition: string): voi
 function referencesFolders(table: string): boolean {
   const r = db.exec(`SELECT 1 FROM pragma_foreign_key_list('${table}') WHERE "table" = 'folders'`)
   return (r[0]?.values.length ?? 0) > 0
+}
+
+/**
+ * Moves collections and groups, from before they were merged into folders, over once. The old tables are
+ * dropped afterwards: copying them again at every start brought deleted collections back.
+ */
+function copyLegacyFolders(): void {
+  const columns = `id, parent_id, name, description, source, source_meta, integration_id, auth_type, auth_config,
+    ssl_verification, hidden, collapsed, sort_order, created_at, updated_at`
+  // Requests move from groups to folders in the same step, so these show whether it was done before
+  const copied = hasColumn('requests', 'folder_id')
+  // Old databases can refer to integrations and collections that are gone, which must not stop the app from opening
+  db.run('PRAGMA foreign_keys = OFF')
+  try {
+    if (!copied && tableExists('collections')) {
+      db.run(`
+        INSERT OR IGNORE INTO folders (${columns})
+        SELECT id, NULL, name, COALESCE(description, ''), source, source_meta,
+          (SELECT i.id FROM integrations i WHERE i.id = collections.integration_id),
+          COALESCE(auth_type, 'none'), COALESCE(auth_config, '{}'), COALESCE(ssl_verification, 'inherit'),
+          0, COALESCE(collapsed, 0), 0, created_at, updated_at
+        FROM collections
+      `)
+    }
+    if (!copied && tableExists('groups')) {
+      db.run(`
+        INSERT OR IGNORE INTO folders (${columns})
+        SELECT id, collection_id, name, COALESCE(description, ''), 'local', NULL, NULL,
+          COALESCE(auth_type, 'none'), COALESCE(auth_config, '{}'), COALESCE(ssl_verification, 'inherit'),
+          hidden, collapsed, sort_order, created_at, updated_at
+        FROM groups
+      `)
+    }
+    db.run('DROP TABLE IF EXISTS groups')
+    db.run('DROP TABLE IF EXISTS collections')
+  } finally {
+    db.run('PRAGMA foreign_keys = ON')
+  }
 }
 
 function recreateDraftTables(): void {
@@ -221,51 +280,7 @@ function runMigrations(): void {
     updated_at INTEGER NOT NULL
   )`)
 
-  if (tableExists('collections')) {
-    db.run(`
-      INSERT OR IGNORE INTO folders
-      SELECT
-        id,
-        NULL AS parent_id,
-        name,
-        COALESCE(description, ''),
-        source,
-        source_meta,
-        integration_id,
-        COALESCE(auth_type, 'none'),
-        COALESCE(auth_config, '{}'),
-        COALESCE(ssl_verification, 'inherit'),
-        0,
-        COALESCE(collapsed, 0),
-        0,
-        created_at,
-        updated_at
-      FROM collections
-    `)
-  }
-
-  if (tableExists('groups')) {
-    db.run(`
-      INSERT OR IGNORE INTO folders
-      SELECT
-        id,
-        collection_id AS parent_id,
-        name,
-        COALESCE(description, ''),
-        'local',
-        NULL,
-        NULL,
-        COALESCE(auth_type, 'none'),
-        COALESCE(auth_config, '{}'),
-        COALESCE(ssl_verification, 'inherit'),
-        hidden,
-        collapsed,
-        sort_order,
-        created_at,
-        updated_at
-      FROM groups
-    `)
-  }
+  copyLegacyFolders()
 
   if (!hasColumn('requests', 'folder_id') && hasColumn('requests', 'group_id')) {
     db.run('PRAGMA foreign_keys = OFF')
@@ -408,7 +423,10 @@ function runMigrations(): void {
 /** Flush the in-memory DB to disk immediately. */
 export function persistDb(): void {
   if (!db || !dbPath) return
-  const data = encryptDb(db.export())
+  let exported: Uint8Array
+  // sql.js reopens the database to export it, which resets this to off
+  try { exported = db.export() } finally { db.run('PRAGMA foreign_keys = ON') }
+  const data = encryptDb(exported)
   const tmp = `${dbPath}.tmp`
   fs.writeFileSync(tmp, data, { mode: 0o600 })
   fs.renameSync(tmp, dbPath)

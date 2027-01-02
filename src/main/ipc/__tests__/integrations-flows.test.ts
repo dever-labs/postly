@@ -6,7 +6,7 @@ const handlers: Record<string, (ev: unknown, args?: unknown) => Promise<Res>> = 
 vi.mock('electron', () => ({
   ipcMain: { handle: vi.fn((ch: string, fn: (ev: unknown, args?: unknown) => Promise<Res>) => { handlers[ch] = fn }) }
 }))
-vi.mock('../../database', () => ({ queryAll: vi.fn(), queryOne: vi.fn(), run: vi.fn() }))
+vi.mock('../../database', () => ({ queryAll: vi.fn(), queryOne: vi.fn(), run: vi.fn(), runTransaction: vi.fn() }))
 vi.mock('../../services/scm-oauth', () => ({
   startGitHubOAuth: vi.fn(),
   startGitLabOAuth: vi.fn(),
@@ -31,7 +31,7 @@ vi.mock('../../services/backstage', () => ({
 }))
 
 import { registerIntegrationHandlers } from '../integrations'
-import { queryAll, queryOne, run } from '../../database'
+import { queryAll, queryOne, run, runTransaction } from '../../database'
 import * as scm from '../../services/scm-oauth'
 import { testConnectivity } from '../../services/git-local'
 import { authenticateWithBackstage, authenticateWithBackstageGuest, syncCatalog } from '../../services/backstage'
@@ -82,7 +82,7 @@ describe('integrations:list / delete / disconnect', () => {
 
   it('deletes an integration', async () => {
     expect(await handlers['postly:integrations:delete'](null, { id: 'x' })).toEqual({ data: true })
-    expect(mockRun).toHaveBeenCalledWith('DELETE FROM integrations WHERE id = ?', ['x'])
+    expect(vi.mocked(runTransaction).mock.calls[0][0]).toContainEqual({ sql: 'DELETE FROM integrations WHERE id = ?', params: ['x'] })
   })
 
   it('disconnect clears credentials and marks disconnected', async () => {

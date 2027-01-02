@@ -152,7 +152,7 @@ export function AiChatPanel({ context, folderId }: Props) {
           collectionId: collection.id,
           title: `Created endpoint '${ep.name}'`,
           subtitle: collection.name,
-          onCancel: () => deleteRequest(newReq.id),
+          onCancel: async () => { await deleteRequest(newReq.id) },
         })
       }
     }

@@ -260,7 +260,7 @@ export function OAuthPanel({ authConfig, onConfigChange }: OAuthPanelProps) {
       )}
 
       {!token && hasMinConfig && (
-        <p className="text-xs text-amber-400/80">No token cached - click Authorize to authenticate.</p>
+        <p className="text-xs text-amber-400/80 light:text-amber-800">No token cached - click Authorize to authenticate.</p>
       )}
     </div>
   )

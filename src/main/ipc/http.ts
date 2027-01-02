@@ -328,7 +328,7 @@ export function registerHttpHandlers(): void {
       const { raw, finalUrl, ...response } = await executeRequest(interpolatedReq, {
         sslVerification, followRedirects, maxRedirects, timeout, cookieJar, tlsFor: tlsSelectionFor,
         signal: controller.signal,
-        onStream: (message) => { if (!event.sender.isDestroyed()) event.sender.send('postly:http:stream', message) },
+        onStream: (message) => { if (!event.sender.isDestroyed()) event.sender.send('postly:http:stream', { ...message, requestId: req.requestId }) },
         onLog: (entry) => log(entry.level, entry.message, entry.detail)
       })
       try {

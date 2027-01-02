@@ -1,7 +1,7 @@
 import { ipcMain, BrowserWindow, nativeTheme } from 'electron'
 
 export function registerWindowHandlers(): void {
-  ipcMain.handle('postly:window:set-theme', (_event, theme: 'dark' | 'light') => {
+  ipcMain.handle('postly:window:set-theme', (_event, theme: 'dark' | 'light' | 'system') => {
     nativeTheme.themeSource = theme
   })
 

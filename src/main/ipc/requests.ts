@@ -1,6 +1,6 @@
 import { ipcMain } from 'electron'
 import crypto from 'crypto'
-import { queryAll, queryOne, run } from '../database'
+import { queryAll, queryOne, run, runTransaction } from '../database'
 import { serializeNetworkSettings } from '../services/network-settings'
 
 const CAMEL_TO_SNAKE: Record<string, string> = {
@@ -23,6 +23,18 @@ const CAMEL_TO_SNAKE: Record<string, string> = {
   protocol: 'protocol',
   protocolConfig: 'protocol_config',
 }
+
+type Row = Record<string, unknown>
+
+/** The last deleted requests with their unsaved edits, so a delete can be undone until the app closes. */
+const deleted = new Map<string, { request: Row; draft: Row | null }>()
+const MAX_DELETED = 50
+
+// Column names come from the rows SQLite returned, never from the renderer
+const insertRow = (table: string, row: Row) => ({
+  sql: `INSERT INTO ${table} (${Object.keys(row).join(', ')}) VALUES (${Object.keys(row).map(() => '?').join(', ')})`,
+  params: Object.values(row),
+})
 
 export function registerRequestHandlers(): void {
   ipcMain.handle('postly:requests:list', async (_, args: { folderId: string }) => {
@@ -80,7 +92,25 @@ export function registerRequestHandlers(): void {
 
   ipcMain.handle('postly:requests:delete', async (_, args: { id: string }) => {
     try {
+      const request = queryOne<Row>('SELECT * FROM requests WHERE id = ?', [args.id])
+      const draft = queryOne<Row>('SELECT * FROM request_drafts WHERE request_id = ?', [args.id])
       run('DELETE FROM requests WHERE id = ?', [args.id])
+      run('DELETE FROM request_drafts WHERE request_id = ?', [args.id])
+      if (request) {
+        deleted.set(args.id, { request, draft })
+        if (deleted.size > MAX_DELETED) deleted.delete(deleted.keys().next().value as string)
+      }
+      return { data: true }
+    } catch (err) { return { error: String(err) } }
+  })
+
+  ipcMain.handle('postly:requests:restore', async (_, args: { id: string }) => {
+    try {
+      const found = deleted.get(args.id)
+      if (!found) return { error: 'This request can no longer be restored' }
+      if (!queryOne('SELECT id FROM folders WHERE id = ?', [found.request.folder_id])) return { error: 'The folder of this request was deleted' }
+      runTransaction([insertRow('requests', found.request), ...(found.draft ? [insertRow('request_drafts', found.draft)] : [])])
+      deleted.delete(args.id)
       return { data: true }
     } catch (err) { return { error: String(err) } }
   })
