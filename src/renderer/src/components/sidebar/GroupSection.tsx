@@ -9,6 +9,7 @@ import { useIntegrationsStore } from '@/store/integrations'
 import { deleteFolderWithConfirm, deleteRequestWithUndo } from '@/lib/deleteActions'
 import { useUIStore } from '@/store/ui'
 import { useTreeItem } from '@/components/ui/Tree'
+import { commitNewRequest } from '@/lib/requestActions'
 import { cn } from '@/lib/utils'
 import { FolderTreeRow } from '@/components/sidebar/FolderTreeRow'
 import { InlineInput } from '@/components/sidebar/InlineInput'
@@ -116,18 +117,7 @@ export function GroupSection({ source, integration, folders, requests, searchQue
   }
 
   const handleAddRequest = (folder: Folder) => {
-    const collection = getRootCollection(folder.id, folders)
-    void addRequestToFolder(folder.id).then((requestId) => {
-      if (requestId && collection && isGitBackedSource(collection.source)) {
-        openGitAction({
-          type: 'push',
-          collectionId: collection.id,
-          title: 'Created endpoint',
-          subtitle: collection.name,
-          onCancel: async () => { await useCollectionsStore.getState().deleteRequest(requestId) },
-        })
-      }
-    })
+    void addRequestToFolder(folder.id).then((id) => { if (id) commitNewRequest({ id, folderId: folder.id }) })
   }
 
   const handleDeleteFolder = (folder: Folder) => {

@@ -2,9 +2,28 @@ import type { Request } from '@/types'
 import { useCollectionsStore } from '@/store/collections'
 import { useRequestsStore, isScratchId } from '@/store/requests'
 import { useUIStore } from '@/store/ui'
+import { getGitCollection } from '@/lib/folder-tree'
 
-/** Creates a request next to the one being edited (or in the first collection, which is created when there is none) and opens it. */
-export async function createRequestInContext(): Promise<Request | null> {
+/** In a git collection, a new request goes through the commit step; cancelling it removes the request. */
+export function commitNewRequest(request: Pick<Request, 'id' | 'folderId'>): void {
+  const collection = getGitCollection(request.folderId, useCollectionsStore.getState().folders)
+  if (!collection) return
+  useUIStore.getState().openGitAction({
+    type: 'push',
+    collectionId: collection.id,
+    title: 'Created endpoint',
+    subtitle: collection.name,
+    onCancel: async () => {
+      await useCollectionsStore.getState().deleteRequest(request.id)
+      const { activeRequestId, clearActiveRequest } = useRequestsStore.getState()
+      if (activeRequestId === request.id) clearActiveRequest()
+    },
+  })
+}
+
+/** Creates a request next to the one being edited (or in the first collection, which is created when there is none) and opens it.
+ * With `commit: false` the caller fills in the request first and then calls commitNewRequest. */
+export async function createRequestInContext({ commit = true } = {}): Promise<Request | null> {
   const ui = useUIStore.getState()
   const { folders, requests, addRequestToFolder, createRootFolder } = useCollectionsStore.getState()
   const active = useRequestsStore.getState().editingRequest
@@ -24,6 +43,7 @@ export async function createRequestInContext(): Promise<Request | null> {
     ui.clearSelectedItem()
     const request = created[created.length - 1]
     useRequestsStore.getState().setActiveRequest(request)
+    if (commit) commitNewRequest(request)
     return request
   }
   return null

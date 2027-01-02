@@ -51,6 +51,7 @@ describe('GroupSection', () => {
       authConfig: {},
       sslVerification: 'inherit',
     } as Folder
+    useCollectionsStore.setState({ folders: [folder] })
 
     render(
       <GroupSection
@@ -92,6 +93,7 @@ describe('GroupSection', () => {
       authConfig: {},
       sslVerification: 'inherit',
     } as Folder
+    useCollectionsStore.setState({ folders: [folder] })
 
     render(
       <GroupSection

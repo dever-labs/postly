@@ -238,4 +238,32 @@ test.describe('Git commit overlay CRUD', () => {
     await commitOverlay(window, 'test: delete git-backed endpoint')
     await expect.poll(() => readRepoFile(importedFileName)).not.toContain(renamedRequestName)
   })
+
+  test('Ctrl+N and a cURL import also go through the overlay', async ({ window }) => {
+    const collectionName = await getCollectionName(window, importedCollectionId) ?? ''
+    const newRequests = () => window.evaluate(async (folderId: string) => {
+      const { data } = await window.api.requests.listAll() as { data: { folder_id: string; url: string }[] }
+      return data.filter((r) => r.folder_id === folderId).map((r) => r.url)
+    }, importedCollectionId)
+    expect(await newRequests()).toEqual([])
+    const dialog = window.getByRole('dialog')
+
+    await openCollection(window, collectionName)
+    await window.keyboard.press('Control+n')
+    await expect(dialog).toContainText('Created endpoint')
+    await expect.poll(newRequests).toHaveLength(1)
+    await window.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+    await expect.poll(newRequests).toEqual([])
+
+    await openCollection(window, collectionName)
+    await window.keyboard.press('Control+k')
+    await window.keyboard.type('Import from cURL')
+    await window.keyboard.press('Enter')
+    await dialog.getByRole('textbox').fill('curl https://curl.example.test/committed')
+    await dialog.getByRole('button', { name: /Import/ }).click()
+    await expect(dialog).toContainText('Created endpoint')
+    await commitOverlay(window, 'test: import cURL')
+    await expect.poll(() => readRepoFile(importedFileName)).toContain('https://curl.example.test/committed')
+  })
 })
