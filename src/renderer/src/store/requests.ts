@@ -5,6 +5,7 @@ import { flushPendingEdits } from '@/lib/pendingEdits'
 import { normalizeNetworkSettings } from '@/lib/networkSettings'
 import { useCollectionsStore } from './collections'
 import { useEnvironmentsStore } from './environments'
+import { useUIStore } from './ui'
 import { useHistoryStore } from './history'
 import { useVariablesStore } from './variables'
 import { EXTRACT_RULES_KEY, parseRules } from '../../../shared/extract'
@@ -108,7 +109,8 @@ interface RequestsState {
   clearActiveRequest: () => void
   updateField: (field: keyof Request, value: unknown) => void
   undoRequest: () => void
-  sendRequest: () => Promise<void>
+  /** Sends the open request. In a protected environment, requests that change something ask first. */
+  sendRequest: (options?: { confirmed?: boolean }) => Promise<void>
   cancelRequest: () => void
   saveRequest: () => Promise<void>
   discardDraft: () => Promise<void>
@@ -201,6 +203,11 @@ function isEqualToSaved(a: Request, b: Request): boolean {
   }
   return true
 }
+/** GraphQL always uses POST, so there only mutations count. */
+function changesSomething({ protocol, method, bodyContent }: Request): boolean {
+  return protocol === 'graphql' ? /(^|[\s}])mutation\b/.test(bodyContent) : ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method)
+}
+
 export const useRequestsStore = create<RequestsState>((set, get) => {
   /** Updates the response state of one request, and what is on screen only if that request is open. */
   const updateResponse = (requestId: string, patch: Partial<ResponseState>): void => {
@@ -385,12 +392,23 @@ export const useRequestsStore = create<RequestsState>((set, get) => {
     }
   },
 
-  sendRequest: async () => {
+  sendRequest: async (options) => {
     flushPendingEdits()
     const { editingRequest, isLoading } = get()
     if (!editingRequest || isLoading) return
 
     const resume = pendingResume
+    const { activeEnv } = useEnvironmentsStore.getState()
+    if (activeEnv?.isProtected && !options?.confirmed && !resume && changesSomething(editingRequest)) {
+      useUIStore.getState().askToConfirm({
+        title: `Send to '${activeEnv.name}'?`,
+        message: `'${activeEnv.name}' is a protected environment, and '${editingRequest.name}' can change something there.`,
+        confirmLabel: 'Send',
+        // Not awaited, so the question closes while the request runs. Switching away in the meantime sends nothing else
+        onConfirm: () => { if (get().activeRequestId === editingRequest.id) void get().sendRequest({ confirmed: true }) },
+      })
+      return
+    }
     const requestId = editingRequest.id
     const send = Symbol(requestId)
     latestSend.set(requestId, send)
