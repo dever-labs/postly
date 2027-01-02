@@ -76,7 +76,8 @@ const api = {
     create: (data: { name: string }) => ipcRenderer.invoke('postly:environments:create', data),
     rename: (data: { id: string; name: string }) => ipcRenderer.invoke('postly:environments:rename', data),
     delete: (data: { id: string }) => ipcRenderer.invoke('postly:environments:delete', data),
-    setActive: (data: { id: string }) => ipcRenderer.invoke('postly:environments:set-active', data),
+    update: (data: { id: string; color?: string | null; isProtected?: boolean }) => ipcRenderer.invoke('postly:environments:update', data),
+    setActive: (data: { id: string | null }) => ipcRenderer.invoke('postly:environments:set-active', data),
     vars: {
       list: (data: { envId: string }) => ipcRenderer.invoke('postly:env-vars:list', data),
       upsert: (data: { envId: string; key: string; value: string; isSecret?: boolean; id?: string }) => ipcRenderer.invoke('postly:env-vars:upsert', data),
