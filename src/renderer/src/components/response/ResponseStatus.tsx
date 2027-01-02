@@ -28,7 +28,7 @@ export function ResponseStatus({ response }: ResponseStatusProps) {
       : 'bg-th-surface-raised text-th-text-muted'
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
       <span className={cn('rounded-sm px-2 py-0.5 text-xs font-medium', statusVariant)}>
         {status} {response.statusText}
       </span>
