@@ -244,7 +244,7 @@ const api = {
     },
   },
   window: {
-    setTheme: (theme: 'dark' | 'light') => ipcRenderer.invoke('postly:window:set-theme', theme),
+    setTheme: (theme: 'dark' | 'light' | 'system') => ipcRenderer.invoke('postly:window:set-theme', theme),
     minimize: () => ipcRenderer.invoke('postly:window:minimize'),
     maximize: () => ipcRenderer.invoke('postly:window:maximize'),
     close: () => ipcRenderer.invoke('postly:window:close'),

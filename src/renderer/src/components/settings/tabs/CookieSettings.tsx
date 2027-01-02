@@ -70,7 +70,7 @@ export function CookieSettings() {
       <p className="text-xs text-th-text-subtle">
         Cookies from responses are sent automatically to matching requests. They belong to the {environment ? <>active environment <strong>{environment}</strong></> : 'no-environment jar (no environment is active)'}, so switching environments switches cookies. Values are stored encrypted with the rest of your data.
       </p>
-      {!enabled && <p className="rounded-sm border border-amber-800 bg-amber-900/20 px-3 py-2 text-xs text-amber-300">The cookie jar is turned off in General settings. Nothing below is sent or updated.</p>}
+      {!enabled && <p className="rounded-sm border border-amber-800 bg-amber-900/20 px-3 py-2 text-xs text-amber-300 light:text-amber-800">The cookie jar is turned off in General settings. Nothing below is sent or updated.</p>}
 
       {draft && (
         <div data-testid="cookie-form" className="grid grid-cols-2 gap-3 rounded-md border border-th-border-strong bg-th-surface-raised p-3">

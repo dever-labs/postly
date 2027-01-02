@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from
 import { cn } from '@/lib/utils'
 import { useEnvAutocomplete } from '@/hooks/useEnvAutocomplete'
 import { useScopedVars } from '@/hooks/useScopedVars'
+import { useUIStore } from '@/store/ui'
 import type { ScopedVar } from '@/lib/variableScopes'
 import { EnvSuggestions } from './EnvSuggestions'
 import { VarTooltip } from './VarTooltip'
@@ -98,6 +99,7 @@ export function EnvInput({ value, onChange, onKeyDown, wrapperClassName, classNa
   const colorProbeRef = useRef<HTMLSpanElement>(null)
   const ac = useEnvAutocomplete()
   const activeVars = useScopedVars()
+  const theme = useUIStore((s) => s.theme)
 
   // hitZones only needed for mouse-move hit testing — use a ref to avoid
   // triggering an extra render cycle on every keystroke
@@ -120,7 +122,8 @@ export function EnvInput({ value, onChange, onKeyDown, wrapperClassName, classNa
 
   useLayoutEffect(() => {
     if (hasVars) applyOverlayStyle(inputRef.current?.scrollLeft ?? 0)
-  }, [hasVars, value, applyOverlayStyle])
+    // The text colour is copied from the input, so it has to be copied again when the theme changes
+  }, [hasVars, value, theme, applyOverlayStyle])
 
   // Recompute hover hit zones whenever value changes (writes to ref, no re-render)
   const recalcHitZones = useCallback(() => {
@@ -207,7 +210,7 @@ export function EnvInput({ value, onChange, onKeyDown, wrapperClassName, classNa
                 className={cn(
                   'rounded-sm',
                   seg.isDefined
-                    ? 'bg-amber-400/20 text-amber-300'
+                    ? 'bg-amber-400/20 text-amber-300 light:text-amber-800'
                     : 'bg-red-500/20 text-red-400 light:text-red-800',
                 )}
               >
