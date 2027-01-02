@@ -5,9 +5,6 @@ import { registerHttpHandlers } from './http'
 import { registerResponseHandlers } from './response'
 import { registerOAuthHandlers } from './oauth'
 import { registerEnvironmentHandlers } from './environments'
-import { registerBackstageHandlers } from './backstage'
-import { registerGitHubHandlers } from './github'
-import { registerGitLabHandlers } from './gitlab'
 import { registerGitHandlers } from './git'
 import { registerSettingsHandlers } from './settings'
 import { registerProxyHandlers } from './proxy'
@@ -37,9 +34,6 @@ export function registerAllIpcHandlers(): void {
   registerResponseHandlers()
   registerOAuthHandlers()
   registerEnvironmentHandlers()
-  registerBackstageHandlers()
-  registerGitHubHandlers()
-  registerGitLabHandlers()
   registerGitHandlers()
   registerSettingsHandlers()
   registerProxyHandlers()
