@@ -3,6 +3,7 @@ import { withShortcut } from '@/lib/shortcutHint'
 import React, { Suspense, lazy, useCallback, useMemo } from 'react'
 import type { HttpMethod, BodyType, AuthType, SslVerification, ProtocolType, KeyValuePair, NetworkSettings } from '@/types'
 import { SplitPane } from '@/components/layout/SplitPane'
+import { NoRequest } from '@/components/editor/NoRequest'
 import { MethodSelector } from '@/components/editor/MethodSelector'
 import { UrlBar } from '@/components/editor/UrlBar'
 import { CurlCopyMenu } from '@/components/editor/CurlCopyMenu'
@@ -144,16 +145,7 @@ export function RequestEditor({ response }: { response?: React.ReactNode }) {
   const onSslChange = useCallback((v: SslVerification) => updateField('sslVerification', v), [updateField])
   const onNetworkChange = useCallback((v: NetworkSettings | undefined) => updateField('networkSettings', v), [updateField])
 
-  if (!editingRequest) {
-    return (
-      <div className="flex h-full flex-col bg-th-bg">
-        <div className="drag-region shrink-0 px-4 pt-8 pb-4" />
-        <div className="flex flex-1 items-center justify-center text-sm text-th-text-faint">
-          Select or create a request
-        </div>
-      </div>
-    )
-  }
+  if (!editingRequest) return <NoRequest />
 
   const protocol = (editingRequest.protocol ?? 'http') as ProtocolType
   const pc = editingRequest.protocolConfig ?? {}

@@ -3,6 +3,8 @@ import type { AuthType, Collection, CollectionSource, Folder, Group, NetworkSett
 import { normalizeFolder, normalizeRequest } from '@/lib/normalizers'
 
 interface CollectionsState {
+  /** False until the first load, when an empty list does not mean that there is nothing. */
+  loaded: boolean
   folders: Folder[]
   collections: Collection[]
   groups: Group[]
@@ -65,6 +67,7 @@ function getDescendantFolderIds(folders: Folder[], rootId: string): Set<string> 
 }
 
 export const useCollectionsStore = create<CollectionsState>((set, get) => ({
+  loaded: false,
   folders: [],
   collections: [],
   groups: [],
@@ -92,6 +95,7 @@ export const useCollectionsStore = create<CollectionsState>((set, get) => ({
     set({
       ...deriveFoldersState(folders),
       requests,
+      loaded: true,
     })
   },
 
