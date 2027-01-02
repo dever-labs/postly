@@ -56,6 +56,9 @@ interface UIState {
   /** The theme on screen. */
   theme: Theme
   themePreference: ThemePreference
+  /** Selected tab in the request editor. */
+  editorTab: string
+  setEditorTab: (tab: string) => void
   settingsOpen: boolean
   settingsTab: string
   sidebarTab: 'apis' | 'environments' | 'history'
@@ -99,6 +102,8 @@ interface UIState {
 export const useUIStore = create<UIState>((set, get) => ({
   theme: resolveTheme(storedThemePreference()),
   themePreference: storedThemePreference(),
+  editorTab: 'params',
+  setEditorTab: (editorTab) => set({ editorTab }),
   settingsOpen: false,
   settingsTab: 'general',
   sidebarTab: 'apis',

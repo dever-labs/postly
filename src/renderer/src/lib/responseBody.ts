@@ -4,9 +4,12 @@ export function formatSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+/** Also true for types such as application/problem+json. */
+export const isJsonType = (contentType: string): boolean => /[/+]json\b/i.test(contentType)
+
 /** The text the Pretty tab shows: JSON is re-indented, anything else is unchanged. */
 export function prettyBody(body: string, contentType: string): string {
-  if (contentType.includes('application/json')) {
+  if (isJsonType(contentType)) {
     try { return JSON.stringify(JSON.parse(body), null, 2) } catch { /* not JSON */ }
   }
   return body

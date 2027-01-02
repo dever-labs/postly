@@ -16,7 +16,7 @@ const storeMock = {
 // These pull in Monaco or other complex dependencies not needed for these tests.
 
 vi.mock('@/components/response/tabs/PrettyTab', () => ({
-  PrettyTab: ({ body }: { body: string }) => <div data-testid="pretty-tab">{body}</div>,
+  PrettyTab: ({ body, children }: { body: string; children?: React.ReactNode }) => <div>{children}<div data-testid="pretty-tab">{body}</div></div>,
 }))
 vi.mock('@/components/response/tabs/RawTab', () => ({
   RawTab: ({ body }: { body: string }) => <div data-testid="raw-tab">{body}</div>,
@@ -258,5 +258,50 @@ describe('ResponseViewer — save and copy', () => {
     await userEvent.click(screen.getByTestId('response-copy'))
 
     expect(writeText).toHaveBeenCalledWith('{"a":1}')
+  })
+})
+
+describe('ResponseViewer — JSON filter', () => {
+  const body = '{"items":[{"id":1},{"id":2}]}'
+  const open = (id: string) => useRequestsStore.setState({ activeRequestId: id, editingRequest: { id, protocol: 'http', protocolConfig: {} } as never, response: makeResponse({ body }) })
+  const input = () => screen.getByTestId<HTMLInputElement>('json-filter')
+  const shown = () => screen.getByTestId('pretty-tab').textContent ?? ''
+  afterEach(() => useRequestsStore.setState({ activeRequestId: null, editingRequest: null, responseFilters: {} }))
+
+  it('shows and copies only the matching part, and remembers the filter per request', async () => {
+    const user = userEvent.setup()
+    open('a')
+    const { rerender } = render(<ResponseViewer />)
+    await user.click(input())
+    await user.paste('$.items[*].id')
+    await waitFor(() => expect(JSON.parse(shown())).toEqual([1, 2]))
+    await user.click(screen.getByTestId('response-copy'))
+    expect(JSON.parse(await navigator.clipboard.readText())).toEqual([1, 2])
+
+    open('b')
+    rerender(<ResponseViewer />)
+    expect(input().value).toBe('')
+    expect(shown()).toBe(body)
+    open('a')
+    rerender(<ResponseViewer />)
+    expect(input().value).toBe('$.items[*].id')
+  })
+
+  it.each([['$.items[', 'Unexpected'], ['$.nope', 'Nothing found at $.nope']])('explains %s and keeps the whole response', async (path, message) => {
+    const user = userEvent.setup()
+    open('a')
+    render(<ResponseViewer />)
+    await user.click(input())
+    await user.paste(path)
+    expect((await screen.findByText(new RegExp(message.replace(/[$.]/g, '\\$&')))).textContent).toContain('Showing the whole response')
+    expect(shown()).toBe(body)
+    expect(screen.queryByRole('button', { name: 'Extract to variable' })).toBeNull()
+  })
+
+  it('has no filter for a response that is not JSON', () => {
+    open('a')
+    storeMock.response = makeResponse({ headers: { 'content-type': 'text/html' }, body: '<p>' })
+    render(<ResponseViewer />)
+    expect(screen.queryByTestId('json-filter')).toBeNull()
   })
 })

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { parseJsonPath, parseRules, runExtraction, serializeRules, validateRule, type ExtractRule } from '../extract'
+import { ALL, selectJson, suggestVariable, parseJsonPath, parseRules, runExtraction, serializeRules, validateRule, type ExtractRule } from '../extract'
 
 const rule = (over: Partial<ExtractRule>): ExtractRule => ({
   id: 'r', source: 'json', expression: '', variable: 'V', scope: 'environment', enabled: true, ...over,
@@ -19,9 +19,28 @@ describe('JSON paths', () => {
     expect(parseJsonPath('/data/items/0/id')).toEqual(['data', 'items', 0, 'id'])
     expect(parseJsonPath('/a~1b/c~0d')).toEqual(['a/b', 'c~d'])
   })
+  it('parses wildcards, but not as part of a pointer or a quoted key', () => {
+    expect(parseJsonPath('$.items[*].id')).toEqual(['items', ALL, 'id'])
+    expect(parseJsonPath('$.byId.*')).toEqual(['byId', ALL])
+    expect(parseJsonPath('/a/*')).toEqual(['a', '*'])
+    expect(parseJsonPath("$['*']")).toEqual(['*'])
+  })
+  it('selects every match of a wildcard as a list', () => {
+    const json = { items: [{ id: 1, tags: ['a'] }, { name: 'x' }, { id: null, tags: ['b', 'c'] }], map: { a: 1, b: 2 }, none: [] }
+    expect(selectJson(json, '$.items[*].id')).toEqual({ value: [1, null] })
+    expect(selectJson(json, '$.items[*].tags[*]')).toEqual({ value: ['a', 'b', 'c'] })
+    expect(selectJson(json, '$.map.*')).toEqual({ value: [1, 2] })
+    expect(selectJson(json, '$.items[0]')).toEqual({ value: { id: 1, tags: ['a'] } })
+    expect(selectJson(json, '$')).toEqual({ value: json })
+    expect(selectJson(json, '$.none[*]')).toEqual({ error: 'Nothing found at $.none[*]' })
+    expect(selectJson(json, '$.items[*].constructor')).toEqual({ error: 'Nothing found at $.items[*].constructor' })
+  })
+  it('suggests a valid variable name', () => {
+    expect(['$.data.token', '$.items[*].id', "$['odd key']", '$.a.2fa', '$[0]', '$.a['].map(suggestVariable)).toEqual(['token', 'id', 'odd_key', '_2fa', 'value', 'value'])
+  })
   it('rejects unsupported or broken syntax', () => {
     expect(typeof parseJsonPath('')).toBe('string')
-    expect(typeof parseJsonPath('$.items[*].id')).toBe('string')
+    expect(typeof parseJsonPath('$.items[*')).toBe('string')
     expect(typeof parseJsonPath('$..id')).toBe('string')
     expect(typeof parseJsonPath('$.a[')).toBe('string')
   })

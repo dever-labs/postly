@@ -95,4 +95,30 @@ test.describe('Extract values', () => {
 
     expect(seen.at(-1)).toEqual({ url: '/me/sess-42', token: 'tok-123' })
   })
+
+  test('a response can be filtered, searched and turned into a rule', async ({ window }) => {
+    const name = `Filter ${Date.now()}`
+    await window.evaluate(async ([name, url]: string[]) => {
+      await window.api.proxy.set({ mode: 'none', url: '', username: '', password: '', bypass: '' })
+      const folder = await window.api.folders.create({ name: `${name} collection` }) as { data: { id: string } }
+      const request = await window.api.requests.create({ folderId: folder.data.id, name }) as { data: { id: string } }
+      await window.api.requests.update({ id: request.data.id, url })
+    }, [name, base])
+    await window.reload()
+    await window.getByRole('treeitem', { name: new RegExp(name + '$') }).click()
+    await window.getByTestId('send-button').click()
+
+    const text = window.getByTestId('response-panel').locator('.view-lines')
+    await expect(text).toContainText('data')
+    await window.getByTestId('json-filter').fill('$.data.token')
+    await expect(text).toHaveText('"tok-123"')
+    await window.getByRole('button', { name: 'Search in the response' }).click()
+    await expect(window.getByTestId('response-panel').locator('.find-widget.visible')).toBeVisible()
+
+    await window.getByRole('button', { name: 'Extract to variable' }).click()
+    await expect(window.getByTestId('extract-expression')).toHaveValue('$.data.token')
+    await expect(window.getByTestId('extract-variable')).toHaveValue('token')
+    await window.getByRole('button', { name: 'Extract to variable' }).click()
+    await expect(window.getByTestId('extract-rule')).toHaveCount(1)
+  })
 })
