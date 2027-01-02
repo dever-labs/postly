@@ -2,6 +2,7 @@ import { Check, Eye, EyeOff, Plus, RotateCcw, Save, Search, Trash2 } from 'lucid
 import React, { useEffect, useRef, useState } from 'react'
 import { useEnvironmentsStore } from '@/store/environments'
 import { useUIStore } from '@/store/ui'
+import { deleteEnvironmentWithConfirm } from '@/lib/deleteActions'
 import { cn } from '@/lib/utils'
 import type { EnvVar } from '@/types'
 
@@ -59,8 +60,8 @@ function VarRow({
 // ─── Main editor ──────────────────────────────────────────────────────────────
 
 export function EnvironmentEditor() {
-  const { environments, vars, deleteEnvironment, setActive, upsertVar, deleteVar, load } = useEnvironmentsStore()
-  const { selectedEnvId, setSelectedEnvId } = useUIStore()
+  const { environments, vars, setActive, upsertVar, deleteVar, load } = useEnvironmentsStore()
+  const { selectedEnvId } = useUIStore()
 
   const env = environments.find((e) => e.id === selectedEnvId) ?? null
   const envVars = vars.filter((v) => v.envId === selectedEnvId)
@@ -202,10 +203,8 @@ export function EnvironmentEditor() {
     setLocalVars((prev) => prev.filter((v) => v.id !== id))
   }
 
-  const handleDelete = async () => {
-    if (!env) return
-    await deleteEnvironment(env.id)
-    setSelectedEnvId(null)
+  const handleDelete = () => {
+    if (env) deleteEnvironmentWithConfirm(env, localVars.length)
   }
 
   const handleUndo = () => {

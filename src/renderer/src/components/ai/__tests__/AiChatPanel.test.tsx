@@ -89,7 +89,7 @@ describe('AiChatPanel', () => {
         useCollectionsStore.setState({ requests: [createdRequest] })
         return createdRequest.id
       }),
-      deleteRequest: vi.fn(async () => undefined),
+      deleteRequest: vi.fn(async () => true),
       load: vi.fn(async () => undefined),
     })
     useSettingsStore.setState({ ai: { provider: 'openai', apiKey: '', model: '' } })
@@ -121,7 +121,7 @@ describe('AiChatPanel', () => {
   })
 
   it('reverts every AI-created request when the git overlay is cancelled', async () => {
-    const deleteRequest = vi.fn(async () => undefined)
+    const deleteRequest = vi.fn(async () => true)
     const firstRequest = {
       id: 'req-1',
       folderId: 'col-1',

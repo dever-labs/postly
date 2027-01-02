@@ -22,7 +22,10 @@ interface CollectionsState {
   addRequestToCollection: (collectionId: string) => Promise<string | null>
   deleteCollection: (id: string, commitMessage?: string) => Promise<void>
   renameCollection: (id: string, name: string) => Promise<void>
-  deleteRequest: (id: string) => Promise<void>
+  /** Resolves to false when it could not be deleted. */
+  deleteRequest: (id: string) => Promise<boolean>
+  /** Brings back a request deleted earlier in this session, with its unsaved edits. Resolves to an error, or null when it worked. */
+  restoreRequest: (request: Request) => Promise<string | null>
   markDirty: (requestId: string) => void
   syncRequest: (request: Request) => void
   clearDirtyForCollection: (collectionId: string) => void
@@ -203,9 +206,17 @@ export const useCollectionsStore = create<CollectionsState>((set, get) => ({
     const { error } = await window.api.requests.delete({ id })
     if (error) {
       console.error('Failed to delete request:', error)
-      return
+      return false
     }
     set((state) => ({ requests: state.requests.filter((request) => request.id !== id) }))
+    return true
+  },
+
+  restoreRequest: async (request: Request) => {
+    const { error } = await window.api.requests.restore({ id: request.id })
+    if (error) return String(error)
+    set((state) => ({ requests: [...state.requests, request] }))
+    return null
   },
 
   markDirty: (requestId: string) => {
