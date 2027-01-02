@@ -2,6 +2,7 @@ import React from 'react'
 import { Sparkles } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/Tooltip'
 import { useSettingsStore } from '@/store/settings'
+import { aiConfigured } from '../../../../shared/ai'
 import { cn } from '@/lib/utils'
 
 interface Props {
@@ -14,7 +15,7 @@ interface Props {
 }
 
 export function AiActionButton({ onClick, label = 'Build with AI', className, variant = 'icon' }: Props) {
-  const configured = useSettingsStore((s) => Boolean(s.ai?.hasApiKey))
+  const configured = useSettingsStore((s) => aiConfigured(s.ai))
 
   const handleClick = (e: React.MouseEvent) => {
     e.stopPropagation()

@@ -287,6 +287,8 @@ export interface AiSettings {
   apiKey: string
   hasApiKey?: boolean
   model: string
+  /** Empty for the provider itself. */
+  baseUrl?: string
 }
 
 export interface ScmCommitPayload {

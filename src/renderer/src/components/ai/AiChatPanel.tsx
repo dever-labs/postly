@@ -1,7 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { Send, Sparkles, Plus, Loader2, StopCircle } from 'lucide-react'
 import { useCollectionsStore } from '@/store/collections'
-import { useSettingsStore } from '@/store/settings'
 import { useUIStore } from '@/store/ui'
 import { buildSystemPrompt } from '@/lib/aiContext'
 import type { AiContext } from '@/lib/aiContext'
@@ -24,6 +23,8 @@ interface ChatMessage {
   role: 'user' | 'assistant'
   content: string
   endpoints?: EndpointDraft[]
+  /** Why there is no (complete) answer. */
+  error?: string
 }
 
 interface Props {
@@ -74,7 +75,6 @@ export function AiChatPanel({ context, folderId }: Props) {
   const folders = useCollectionsStore((state) => state.folders)
   const deleteRequest = useCollectionsStore((state) => state.deleteRequest)
   const openGitAction = useUIStore((state) => state.openGitAction)
-  const aiSettings = useSettingsStore((state) => state.ai)
 
   useEffect(() => {
     const unsub = window.api.ai.onChunk((payload) => {
@@ -86,7 +86,7 @@ export function AiChatPanel({ context, folderId }: Props) {
         setMessages((prev) => {
           const next = [...prev]
           const last = next[next.length - 1]
-          if (last?.role === 'assistant') next[next.length - 1] = { ...last, content: text, endpoints }
+          if (last?.role === 'assistant') next[next.length - 1] = { ...last, content: text, endpoints, error: payload.error }
           return next
         })
         streamBufferRef.current = ''
@@ -107,24 +107,28 @@ export function AiChatPanel({ context, folderId }: Props) {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' })
   }, [messages])
 
-  const send = async () => {
+  const send = () => {
     if (!input.trim() || streaming) return
-    const userMsg = input.trim()
     setInput('')
-    const newMessages: ChatMessage[] = [...messages, { role: 'user', content: userMsg }]
+    void ask([...messages, { role: 'user', content: input.trim() }])
+  }
+
+  /** Asks again after a failure, without the failed answer. */
+  const retry = () => { if (!streaming) void ask(messages.slice(0, -1)) }
+
+  const ask = async (newMessages: ChatMessage[]) => {
     setMessages([...newMessages, { role: 'assistant', content: '' }])
     setStreaming(true)
     streamBufferRef.current = ''
-    const provider = aiSettings?.provider || 'openai'
-    const model = aiSettings?.model || ''
     const requestId = crypto.randomUUID()
     requestIdRef.current = requestId
     const systemPrompt = buildSystemPrompt(context)
     const apiMessages = [
       { role: 'system', content: systemPrompt },
-      ...newMessages.map((message) => ({ role: message.role, content: message.content })),
+      // Providers reject empty messages, which failed and cancelled answers leave behind
+      ...newMessages.filter((message) => message.content).map((message) => ({ role: message.role, content: message.content })),
     ]
-    await window.api.ai.chat({ requestId, provider, model, messages: apiMessages })
+    await window.api.ai.chat({ requestId, messages: apiMessages })
   }
 
   const cancel = () => { window.api.ai.cancel({ requestId: requestIdRef.current }); setStreaming(false) }
@@ -223,14 +227,24 @@ export function AiChatPanel({ context, folderId }: Props) {
 
           {messages.map((msg, msgIdx) => (
             <div key={msgIdx} className={cn('flex flex-col gap-2', msg.role === 'user' ? 'items-end' : 'items-start')}>
-              <div className={cn(
+              {(msg.content || !msg.error) && <div className={cn(
                 'max-w-[80%] whitespace-pre-wrap rounded-xl px-4 py-2.5 text-sm leading-relaxed',
                 msg.role === 'user' ? 'bg-blue-600 text-white' : 'bg-th-surface-raised text-th-text-primary'
               )}>
                 {msg.content || (streaming && msgIdx === messages.length - 1
                   ? <Loader2 className="h-3.5 w-3.5 animate-spin text-th-text-faint" />
                   : '')}
-              </div>
+              </div>}
+
+              {msg.error && (
+                <div role="alert" className="max-w-[80%] rounded-xl border border-rose-500/40 bg-rose-500/10 px-4 py-2.5 text-sm text-th-text-primary">
+                  <p className="whitespace-pre-wrap break-words">{msg.error}</p>
+                  <div className="mt-2 flex gap-4 text-xs font-medium text-blue-400 light:text-blue-800">
+                    {msgIdx === messages.length - 1 && <button onClick={retry} className="hover:underline">Try again</button>}
+                    <button onClick={() => useUIStore.getState().openSettings('ai')} className="hover:underline">AI settings</button>
+                  </div>
+                </div>
+              )}
 
               {msg.endpoints && msg.endpoints.length > 0 && (
                 <div className="mt-1 w-full max-w-[80%] space-y-2">

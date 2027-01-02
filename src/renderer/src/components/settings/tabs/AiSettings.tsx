@@ -1,17 +1,20 @@
 import React, { useEffect, useState } from 'react'
 import { Eye, EyeOff } from 'lucide-react'
 import { useSettingsStore } from '@/store/settings'
-
-const OPENAI_MODELS = ['gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-3.5-turbo']
-const ANTHROPIC_MODELS = ['claude-3-5-sonnet-20241022', 'claude-3-5-haiku-20241022', 'claude-3-opus-20240229']
+import { AI_DEFAULTS, sameAiTarget, type AiProvider } from '../../../../../shared/ai'
 
 export function AiSettings() {
   const aiSettings = useSettingsStore((s) => s.ai)
   const save = useSettingsStore((s) => s.save)
   const load = useSettingsStore((s) => s.load)
-  const [provider, setProvider] = useState<string>(aiSettings?.provider ?? 'openai')
+  const [provider, setProvider] = useState<AiProvider>(aiSettings?.provider ?? 'openai')
+  const [baseUrl, setBaseUrl] = useState(aiSettings?.baseUrl ?? '')
+  const [models, setModels] = useState<string[]>([])
+  const [modelsNote, setModelsNote] = useState<string | null>(null)
   const [apiKey, setApiKey] = useState('')
-  const [hasApiKey, setHasApiKey] = useState(Boolean(aiSettings?.hasApiKey))
+  const [keepKey, setKeepKey] = useState(true)
+  // A key belongs to one provider and address and must not be sent to another; the main process checks this too
+  const hasApiKey = keepKey && Boolean(aiSettings?.hasApiKey) && sameAiTarget(aiSettings, { provider, baseUrl })
   const [model, setModel] = useState<string>(aiSettings?.model ?? '')
   const [showKey, setShowKey] = useState(false)
   const [saved, setSaved] = useState(false)
@@ -20,21 +23,26 @@ export function AiSettings() {
     if (aiSettings) {
       setProvider(aiSettings.provider ?? 'openai')
       setApiKey('')
-      setHasApiKey(Boolean(aiSettings.hasApiKey))
+      setKeepKey(true)
+      setBaseUrl(aiSettings.baseUrl ?? '')
       setModel(aiSettings.model ?? '')
     }
   }, [aiSettings])
 
   const handleSave = async () => {
-    await save('ai', { provider, apiKey: apiKey.trim(), hasApiKey, model })
+    await save('ai', { provider, apiKey: apiKey.trim(), hasApiKey, model: model.trim(), baseUrl: baseUrl.trim() })
     // Reads back what is stored, which never includes the key itself
     await load()
     setSaved(true)
     setTimeout(() => setSaved(false), 2000)
   }
 
-  const models = provider === 'openai' ? OPENAI_MODELS : ANTHROPIC_MODELS
-  const defaultModel = provider === 'openai' ? 'gpt-4o' : 'claude-3-5-sonnet-20241022'
+  const loadModels = async () => {
+    setModelsNote('Loading…')
+    const { data, error } = await window.api.ai.models({ provider, baseUrl: baseUrl.trim(), apiKey: apiKey.trim() }) as { data?: string[]; error?: string }
+    setModels(data ?? [])
+    setModelsNote(error ?? `Models found: ${data?.length ?? 0}. Pick one from the list in the field.`)
+  }
 
   return (
     <div className="flex flex-col gap-6">
@@ -54,9 +62,10 @@ export function AiSettings() {
                 if (p === provider) return
                 setProvider(p)
                 setModel('')
-                // A key belongs to one provider and must not be sent to the other
                 setApiKey('')
-                setHasApiKey(p === aiSettings?.provider && Boolean(aiSettings.hasApiKey))
+                setBaseUrl(p === aiSettings?.provider ? aiSettings.baseUrl ?? '' : '')
+                setModels([])
+                setModelsNote(null)
               }}
               className={`flex-1 rounded-md border px-4 py-2 text-sm transition-colors focus:outline-hidden ${
                 provider === p
@@ -93,26 +102,48 @@ export function AiSettings() {
         </div>
         {hasApiKey && (
           <button
-            onClick={() => { setApiKey(''); setHasApiKey(false) }}
+            onClick={() => { setApiKey(''); setKeepKey(false) }}
             className="self-start text-xs text-th-text-subtle underline hover:text-th-text-primary"
           >
             Remove saved key
           </button>
         )}
-        <p className="text-xs text-th-text-faint">Stored locally. Never sent to anyone other than the selected AI provider.</p>
+        <p className="text-xs text-th-text-faint">Stored locally. Only sent to the selected provider, or to the address below.</p>
       </div>
 
       {/* Model */}
       <div className="flex flex-col gap-2">
         <label htmlFor="ai-model-optional-leave-blank-for" className="text-sm font-medium text-th-text-secondary">Model <span className="text-th-text-faint font-normal">(optional — leave blank for default)</span></label>
-        <select id="ai-model-optional-leave-blank-for"
-          value={model}
-          onChange={(e) => setModel(e.target.value)}
-          className="w-full rounded-md border border-th-border bg-th-surface px-3 py-2 text-sm text-th-text-primary focus:border-th-border-strong focus:outline-hidden"
-        >
-          <option value="">Default ({defaultModel})</option>
-          {models.map((m) => <option key={m} value={m}>{m}</option>)}
-        </select>
+        <div className="flex gap-2">
+          <input
+            id="ai-model-optional-leave-blank-for"
+            list="ai-models"
+            value={model}
+            onChange={(e) => setModel(e.target.value)}
+            placeholder={AI_DEFAULTS[provider].model}
+            spellCheck={false}
+            className="min-w-0 flex-1 rounded-md border border-th-border bg-th-surface px-3 py-2 text-sm text-th-text-primary placeholder:text-th-text-faint focus:border-th-border-strong focus:outline-hidden"
+          />
+          <datalist id="ai-models">{models.map((m) => <option key={m} value={m} />)}</datalist>
+          <button onClick={() => void loadModels()} className="shrink-0 rounded-md border border-th-border px-3 py-2 text-sm text-th-text-secondary hover:border-th-border-strong hover:text-th-text-primary">
+            Load models
+          </button>
+        </div>
+        {modelsNote && <p role="status" className="whitespace-pre-wrap break-words text-xs text-th-text-muted">{modelsNote}</p>}
+      </div>
+
+      {/* Address */}
+      <div className="flex flex-col gap-2">
+        <label htmlFor="ai-base-url" className="text-sm font-medium text-th-text-secondary">Address <span className="text-th-text-faint font-normal">(optional, for a company gateway or a local model)</span></label>
+        <input
+          id="ai-base-url"
+          value={baseUrl}
+          onChange={(e) => setBaseUrl(e.target.value)}
+          placeholder={AI_DEFAULTS[provider].baseUrl}
+          spellCheck={false}
+          className="w-full rounded-md border border-th-border bg-th-surface px-3 py-2 text-sm text-th-text-primary placeholder:text-th-text-faint focus:border-th-border-strong focus:outline-hidden"
+        />
+        <p className="text-xs text-th-text-faint">It must offer the same API as {AI_DEFAULTS[provider].label}. A saved key is only used for the address it was saved for, so enter it again after changing this.</p>
       </div>
 
       <button
