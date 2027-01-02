@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { toEnvironmentColor } from '@/lib/environmentColors'
 import type { EnvVar, Environment } from '../types'
 
 interface EnvironmentsState {
@@ -8,7 +9,9 @@ interface EnvironmentsState {
   load: () => Promise<void>
   createEnvironment: (name: string) => Promise<void>
   deleteEnvironment: (id: string) => Promise<void>
-  setActive: (id: string) => Promise<void>
+  /** Makes an environment active; null means none. */
+  setActive: (id: string | null) => Promise<void>
+  updateEnvironment: (id: string, changes: Partial<Pick<Environment, 'color' | 'isProtected'>>) => Promise<void>
   upsertVar: (envId: string, key: string, value: string, isSecret?: boolean, id?: string) => Promise<void>
   deleteVar: (id: string) => Promise<void>
 }
@@ -18,6 +21,8 @@ function normalizeEnvironment(raw: Record<string, unknown>): Environment {
     id: raw.id as string,
     name: raw.name as string,
     isActive: Boolean(raw.isActive ?? raw.is_active ?? false),
+    color: toEnvironmentColor(raw.color),
+    isProtected: Boolean(raw.isProtected ?? raw.is_protected ?? false),
   }
 }
 
@@ -80,7 +85,19 @@ export const useEnvironmentsStore = create<EnvironmentsState>((set) => ({
     })
   },
 
-  setActive: async (id: string) => {
+  updateEnvironment: async (id, changes) => {
+    const { error } = await window.api.environments.update({ id, ...changes })
+    if (error) {
+      console.error('Failed to update environment:', error)
+      return
+    }
+    set((state) => {
+      const environments = state.environments.map((e) => (e.id === id ? { ...e, ...changes } : e))
+      return { environments, activeEnv: environments.find((e) => e.isActive) ?? null }
+    })
+  },
+
+  setActive: async (id: string | null) => {
     const api = window.api
     const { error } = await api.environments.setActive({ id })
     if (error) {

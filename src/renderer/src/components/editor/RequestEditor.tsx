@@ -2,11 +2,11 @@ import { ArrowLeft, ArrowRight, Columns2, Rows2, Save, ChevronRight, HardDrive, 
 import { withShortcut } from '@/lib/shortcutHint'
 import React, { Suspense, lazy, useCallback, useMemo } from 'react'
 import type { HttpMethod, BodyType, AuthType, SslVerification, ProtocolType, KeyValuePair, NetworkSettings } from '@/types'
-import { SplitPane } from '@/components/layout/SplitPane'
-import { NoRequest } from '@/components/editor/NoRequest'
+import { EnvironmentSelector } from '@/components/environments/EnvironmentSelector'
 import { MethodSelector } from '@/components/editor/MethodSelector'
 import { UrlBar } from '@/components/editor/UrlBar'
 import { CurlCopyMenu } from '@/components/editor/CurlCopyMenu'
+import { NoRequest } from '@/components/editor/NoRequest'
 import { importCurlIntoActive } from '@/lib/curlActions'
 import { looksLikeCurl } from '@/lib/curl'
 import { SendButton } from '@/components/editor/SendButton'
@@ -24,6 +24,7 @@ import { GRID, NetworkEditor } from '@/components/editor/NetworkEditor'
 import { useInheritedAuth } from '@/components/editor/useInheritedAuth'
 import { useInheritedNetwork } from '@/components/editor/useInheritedNetwork'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/Tabs'
+import { SplitPane } from '@/components/layout/SplitPane'
 import { useRequestsStore, isScratchId } from '@/store/requests'
 import { useNavigationStore } from '@/store/navigation'
 import { useShortcut } from '@/hooks/useShortcuts'
@@ -221,13 +222,16 @@ export function RequestEditor({ response }: { response?: React.ReactNode }) {
             )}
           </div>
         )}
-        <input
-          className="no-drag -mx-1.5 cursor-text rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-medium text-th-text-primary placeholder:text-th-text-faint outline-hidden transition-colors hover:border-th-border hover:bg-th-surface-hover focus:border-th-border-strong focus:bg-th-surface"
-          data-testid="request-name-input"
-          placeholder="Request name"
-          value={editingRequest.name}
-          onChange={(e) => updateField('name', e.target.value)}
-        />
+        <div className="no-drag flex items-center gap-3">
+          <input
+            className="-ml-1.5 min-w-0 flex-1 cursor-text rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-sm font-medium text-th-text-primary placeholder:text-th-text-faint outline-hidden transition-colors hover:border-th-border hover:bg-th-surface-hover focus:border-th-border-strong focus:bg-th-surface"
+            data-testid="request-name-input"
+            placeholder="Request name"
+            value={editingRequest.name}
+            onChange={(e) => updateField('name', e.target.value)}
+          />
+          <EnvironmentSelector />
+        </div>
       </div>
 
       {isScratchId(editingRequest.id) && (
